@@ -1,85 +1,138 @@
-# Deploying NeXchat to Google Cloud Run
+# Deploying DocRhino on Render
 
-## How the pieces fit
+DocRhino runs as **one Docker web service on Render** that talks to **one Supabase project** (Postgres + pgvector, Auth, Storage). The service runs its own database migrations and creates its storage bucket on startup. There are no SQL scripts to run by hand.
 
-```mermaid
-flowchart LR
-    B[Browser] -->|1 · POST /uploads/sign| CR[Cloud Run<br/>FastAPI]
-    B -->|2 · PUT file via signed URL| ST[(Supabase Storage<br/>private bucket)]
-    B -->|3 · POST /ingest · streamed progress| CR
-    CR -->|download, then delete staged file| ST
-    CR -->|chunks + embeddings| DB[(Supabase Postgres<br/>pgvector)]
-    B -->|POST /answer| CR
+```
+Render web service (Docker) ──▶ Supabase Postgres  (docrhino schema, RLS, pgvector)
+          │                 ──▶ Supabase Auth      (sign-up, sign-in, password reset, Google)
+          │                 ──▶ Supabase Storage   (private bucket "docrhino-documents")
+          └─────────────────▶ Gemini / OpenAI / Anthropic
 ```
 
-**Files never pass through Cloud Run.** Cloud Run rejects request bodies over 32 MB, so the browser uploads each file straight to a private Supabase Storage bucket using a short-lived signed URL. Cloud Run then pulls the file from Storage, indexes it while streaming progress back, and deletes the staged copy. Cloud Run only handles the UI, indexing and Q&A.
+> **Fresh data:** all DocRhino data lives in the new `docrhino` schema and the `docrhino-documents` bucket. Anything from the old NeXchat prototype (`public.rag_chunks`, the `nexchat-uploads` bucket) is not read or shown. You can delete it from the Supabase dashboard whenever you like.
 
-The bucket (`nexchat-uploads` by default) is created automatically on startup. If Storage is unavailable, the UI falls back to direct uploads through `POST /upload`, which on Cloud Run limits files to 32 MB.
+---
 
-> **File size limit:** Supabase's free plan caps stored files at **50 MB**, which is why `MAX_UPLOAD_MB` defaults to 50. On a paid plan, raise the global limit in Supabase (*Storage → Settings*) and set `MAX_UPLOAD_MB` to match.
+## 1. Supabase
 
-## One-time setup
+You can reuse your existing project or create a new one at [supabase.com](https://supabase.com). The free tier is enough.
 
-1. **Install the gcloud CLI:** <https://cloud.google.com/sdk/docs/install>
-2. **Log in:**
-   ```bash
-   gcloud auth login
-   ```
-3. **Have a GCP project with billing enabled.** Cloud Run's free tier covers light use, but billing must be on.
-4. **Database:** make sure `sql/init_supabase.sql` has been run, or `sql/migrate_hnsw_index.sql` for databases created before the upload feature. Optionally run `sql/add_query_log.sql` to turn on the dashboard's question analytics.
+### 1a. Database connection string
 
-## Deploy
+**Project → Connect → Session pooler**, then copy the URI. It looks like:
+
+```
+postgresql://postgres.<project-ref>:<DB-PASSWORD>@aws-0-<region>.pooler.supabase.com:5432/postgres
+```
+
+- Use the **Session pooler** (port 5432). It's IPv4-compatible, which Render needs. The direct `db.<ref>.supabase.co` host is IPv6-only on the free plan.
+- Replace `[YOUR-PASSWORD]` with your database password. Reset it under **Project Settings → Database** if you don't know it.
+- The `pgvector` extension is enabled automatically by the first migration.
+
+### 1b. API keys
+
+**Project Settings → API**: copy the **Project URL**, the **anon** key and the **service_role** key.
+
+> The service-role key is a server-side secret. It only goes into Render's environment, never into the browser or git.
+
+JWT verification uses your project's JWKS automatically. You only need `SUPABASE_JWT_SECRET` if your project still signs tokens with the legacy HS256 secret. It's under **Project Settings → JWT Keys → Legacy JWT secret**. Without it, DocRhino falls back to asking Supabase to validate each token, cached for 60 seconds.
+
+### 1c. Auth settings
+
+**Authentication → URL Configuration**:
+
+| Setting | Value |
+|---|---|
+| Site URL | `https://<your-service>.onrender.com` (or your custom domain) |
+| Redirect URLs | `https://<your-service>.onrender.com/auth/callback`<br>`https://<your-service>.onrender.com/**`<br>`http://localhost:8000/**` (for local development) |
+
+**Authentication → Sign In / Providers → Email**:
+- **Confirm email**: on (recommended). New users get a confirmation link that lands on `/auth/callback`.
+- The built-in email sender is rate-limited (a few emails per hour). Before inviting real users, add your own SMTP under **Authentication → Emails → SMTP Settings**. Resend, Postmark and SES all work.
+
+**Optional, Google sign-in:**
+1. Enable Google under **Sign In / Providers** using a Google OAuth client.
+2. Set its authorised redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. Set `AUTH_GOOGLE_ENABLED=true` on Render.
+
+---
+
+## 2. Render
+
+### Option A: Blueprint (recommended)
+
+1. Push this repository to GitHub (already done if you're reading this on `main`).
+2. In Render: **New → Blueprint**, connect the repository, and select `render.yaml`.
+3. Render lists every variable marked `sync: false`. Fill them in:
+
+| Variable | Value |
+|---|---|
+| `PUBLIC_URL` | `https://<service-name>.onrender.com`. Must match exactly, because it's used for auth redirects, invite links and CSRF checks. Update it if you add a custom domain. |
+| `DATABASE_URL` | Session-pooler URI from step 1a |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | From step 1b |
+| `SUPABASE_JWT_SECRET` | Optional (see 1b) |
+| `GEMINI_API_KEY` | From [Google AI Studio](https://aistudio.google.com/apikey) |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Optional; only if you switch `AI_PROVIDER` / `EMBEDDING_PROVIDER` |
+| `RESEND_API_KEY` | Optional; enables invitation emails |
+
+4. **Apply.** The first build takes about 3–4 minutes. When the deploy log shows `Applied migrations: 001_multitenant` and `Ingestion workers started`, open the URL and sign up.
+
+### Option B: manual web service
+
+**New → Web Service**, then:
+- **Runtime:** Docker.
+- **Health check path:** `/healthz`.
+- **Environment:** add the variables above, plus `ENVIRONMENT=production`.
+
+Render injects `$PORT` automatically.
+
+### Plan notes
+
+- **Free instances sleep after 15 minutes idle.** The first request then takes about 30–60 seconds, and documents queued while asleep are indexed when the service wakes. That's fine for a portfolio demo; use **Starter** for anything people rely on.
+- Each instance runs `INGEST_WORKERS` (default 2) indexing workers. Scaling to several instances is safe: jobs are claimed with `FOR UPDATE SKIP LOCKED` and migrations take an advisory lock.
+- `DB_POOL_MAX` × number of instances must stay under your Supabase pooler limit. The defaults are fine on the free plan.
+
+---
+
+## 3. Verify the deployment
 
 ```bash
-./deploy.sh <your-gcp-project-id> [region] [service-name]
-# e.g.
-./deploy.sh my-project-123 us-central1 nexchat
+curl https://<service>.onrender.com/healthz   # {"status":"ok"}: the process is up
+curl https://<service>.onrender.com/readyz    # {"status":"ok","database":true,"storage":true}
 ```
 
-The script:
+Then, in the browser:
+1. **Sign up** and confirm your email. The first login creates your workspace automatically.
+2. **Upload** a document from the dashboard and watch it go *Queued → Reading → Embedding → Ready*.
+3. **Ask** a question in **Ask DocRhino** and click a citation.
+4. **Settings → Members → Invite people.** Open the link in a private window and sign up with the invited address.
+5. **Settings → API keys.** Create a key and run the curl example shown on that page.
 
-- enables Cloud Run, Cloud Build, Artifact Registry and Secret Manager
-- stores the API keys from `.env` in **Secret Manager** (only the providers you use) and grants the Cloud Run runtime account access
-- passes the non-secret settings (`SUPABASE_URL`, models, `MAX_UPLOAD_MB`, …) as environment variables
-- builds the `Dockerfile` with Cloud Build and deploys it
-- prints the URL and runs a health check
+## 4. Custom domain (optional)
 
-Re-running the script is safe: it adds new secret versions and deploys a new revision.
+Render → your service → **Settings → Custom Domains**. Add the domain and create the DNS record Render shows you. Then update:
+- `PUBLIC_URL` on Render;
+- the **Site URL** and **Redirect URLs** in Supabase Auth.
 
-### Service settings and why
+## 5. Operations
 
-| Setting | Value | Why |
-|---|---|---|
-| `--timeout` | `3600` | Indexing a long document streams progress for several minutes |
-| `--memory` | `1Gi` | PDF parsing; `/tmp` on Cloud Run is in-memory, and staged files land there |
-| `--cpu-boost` | on | Faster cold starts |
-| `--concurrency` | `40` | Streaming ingests are long-lived requests |
-| `--max-instances` | `3` | Caps cost if the URL gets heavy traffic |
+| Task | How |
+|---|---|
+| Logs | Render → **Logs**. Production logs are JSON lines with `request_id`, `user` and `workspace`; every response carries `X-Request-ID`. |
+| Database schema changes | Add `migrations/002_*.sql`. It's applied once, in order, on the next deploy. |
+| Rotate an AI key | Update the variable on Render; it redeploys automatically. |
+| Plan limits | Edit `app/services/plans.py`, or change `workspaces.plan` to `team` / `enterprise` for a workspace in the Supabase SQL editor. |
+| Roll back | Render → **Events** → a previous deploy → **Rollback**. Migrations are additive, so older builds keep working. |
 
-## Verify
+## Troubleshooting
 
-```bash
-URL=$(gcloud run services describe nexchat --region us-central1 --format='value(status.url)')
-curl $URL/healthz        # {"status":"ok","database_connected":true}
-curl $URL/config         # ..."storage_uploads":true
-open $URL/chat
-```
-
-## Updating secrets
-
-```bash
-printf '%s' "new-key" | gcloud secrets versions add nexchat-gemini-api-key --data-file=-
-gcloud run services update nexchat --region us-central1   # picks up :latest
-```
-
-## Logs
-
-```bash
-gcloud run services logs read nexchat --region us-central1 --limit 100
-```
-
-## 🔐 Security notes
-
-- The service role key stays on the server. The browser only ever receives a signed URL that can upload one file to one path, and the URL expires.
-- The staging bucket is **private**; staged files are deleted right after indexing.
-- **The app has no login.** Anyone with the URL can upload, ask questions and delete documents, which also spends your Gemini quota. For anything beyond a demo, put it behind authentication (for example Cloud Run IAM or Identity-Aware Proxy), or add an access key.
+| Symptom | Fix |
+|---|---|
+| Deploy fails with `DATABASE_URL is not set` | Add the variable. Note that `sync: false` values must be entered in the dashboard. |
+| `connection refused` / `Network is unreachable` to Postgres | You used the direct `db.<ref>.supabase.co` host. Switch to the **Session pooler** URI. |
+| `password authentication failed` | The URI still contains `[YOUR-PASSWORD]`, or the password has special characters that need URL-encoding. |
+| Signing in redirects to `localhost` | `PUBLIC_URL` or the Supabase **Site URL** still points at localhost. |
+| "Cross-site request blocked." (403) on writes | `PUBLIC_URL` doesn't match the domain in the browser's address bar. |
+| Confirmation emails never arrive | You hit Supabase's built-in email rate limit. Configure custom SMTP. |
+| `/readyz` shows `"storage": false` | Check `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. |
+| Answers are slow or say the model is busy | The primary Gemini model is overloaded. DocRhino falls back to `GEMINI_FALLBACK_CHAT_MODEL` after `CHAT_TIMEOUT_SECONDS`; lower the timeout or switch `GEMINI_CHAT_MODEL`. |

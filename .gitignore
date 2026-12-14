@@ -20,4 +20,8 @@ build/
 *.egg-info/
 
 # Local development settings
-.DS_Store 
+.DS_Store
+
+# Embedded Postgres used by the test suite
+tests/.pgdata/
+.pytest_cache/

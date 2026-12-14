@@ -6,6 +6,7 @@ Chat completion service for generating RAG responses.
 Supports both OpenAI and Anthropic with configurable models.
 """
 
+import asyncio
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -109,13 +110,52 @@ class ChatService:
             if not settings.gemini_api_key:
                 raise ValueError("GEMINI_API_KEY is required when AI_PROVIDER=gemini")
             from google import genai
-            self.client = genai.Client(api_key=settings.gemini_api_key)
+            from google.genai import types
+            # Fail fast instead of letting the SDK retry an overloaded model for ~45 s;
+            # generate_answer() falls back to a lighter model instead.
+            self.client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(
+                timeout=settings.chat_timeout_seconds * 1000, retry_options=types.HttpRetryOptions(attempts=1)))
             self.model = settings.gemini_chat_model
         else:
             raise ValueError(f"Unsupported AI provider: {self.provider}")
         
         logger.info(f"Initialized chat service with {self.provider} ({self.model})")
     
+    @staticmethod
+    def _gemini_thinking(types, model: str):
+        if model.startswith("gemini-2.5"):
+            return types.ThinkingConfig(thinking_budget=512)
+        if model.startswith("gemini-2"):
+            return None
+        return types.ThinkingConfig(thinking_level="low")
+
+    async def _gemini_call(self, model: str, system_prompt: str, user_prompt: str) -> str:
+        from google.genai import types
+        response = await self.client.aio.models.generate_content(
+            model=model,
+            contents=user_prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=settings.temperature,
+                # Grounded Q&A over retrieved passages needs little reasoning;
+                # low thinking cuts answer latency several-fold.
+                thinking_config=self._gemini_thinking(types, model),
+            ),
+        )
+        return response.text
+
+    async def _gemini_answer(self, system_prompt: str, user_prompt: str) -> str:
+        fallback = settings.gemini_fallback_chat_model
+        try:
+            return await self._gemini_call(self.model, system_prompt, user_prompt)
+        except Exception as e:
+            transient = any(k in str(e) for k in ("503", "504", "UNAVAILABLE", "DEADLINE", "overloaded", "high demand")) \
+                or isinstance(e, (asyncio.TimeoutError, TimeoutError)) or "timed out" in str(e).lower()
+            if not fallback or fallback == self.model or not transient:
+                raise
+            logger.warning("Chat model %s unavailable (%s); falling back to %s", self.model, str(e)[:120], fallback)
+            return await self._gemini_call(fallback, system_prompt, user_prompt)
+
     async def generate_answer(self, query: str, context_blocks: List[Dict[str, Any]]) -> str:
         """
         Generate RAG answer using context blocks.
@@ -137,11 +177,11 @@ class ChatService:
 
         context = "\n\n---\n\n".join(context_parts)
 
-        system_prompt = """You are NeXchat, an assistant that answers questions using the user's own documents.
+        system_prompt = """You are DocRhino, an assistant that answers questions using a team's own documents.
 
 IMPORTANT RULES:
 1. Answer ONLY from the provided context passages. Do not use outside knowledge for factual claims.
-2. Cite every claim with the passage id in square brackets exactly as given, e.g. [file_report_1a2b3c4d#12]. Put the citation right after the sentence it supports; use several when needed.
+2. Cite every claim with the passage id in square brackets exactly as given, e.g. [3f9a1c2e#12]. Put the citation right after the sentence it supports; use several when needed.
 3. If the context does not contain the answer, say so plainly and suggest what the user could upload or ask instead. Never invent facts or citations.
 4. For greetings or small talk, reply briefly and naturally without citations.
 5. Be concise but complete. Use short paragraphs or bullet lists; quote exact figures, names and dates from the context."""
@@ -156,7 +196,8 @@ Answer using only the passages above, with [passage id] citations."""
 
         try:
             if self.provider == "openai":
-                response = self.client.chat.completions.create(
+                response = await asyncio.to_thread(
+                    self.client.chat.completions.create,
                     model=self.model,
                     messages=[
                         {"role": "system", "content": system_prompt},
@@ -170,7 +211,8 @@ Answer using only the passages above, with [passage id] citations."""
             elif self.provider == "anthropic":
                 # Current Claude models reject sampling params (temperature etc.)
                 # and always think; thinking tokens count toward max_tokens.
-                response = self.client.messages.create(
+                response = await asyncio.to_thread(
+                    self.client.messages.create,
                     model=self.model,
                     max_tokens=16000,
                     output_config={"effort": "low"},
@@ -184,16 +226,7 @@ Answer using only the passages above, with [passage id] citations."""
                 answer = "".join(b.text for b in response.content if b.type == "text")
 
             elif self.provider == "gemini":
-                from google.genai import types
-                response = await self.client.aio.models.generate_content(
-                    model=self.model,
-                    contents=user_prompt,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        temperature=settings.temperature,
-                    ),
-                )
-                answer = response.text
+                answer = await self._gemini_answer(system_prompt, user_prompt)
             
             logger.info(f"Generated answer using {self.provider}")
             return answer or "I couldn't generate an answer."

@@ -1,0 +1,51 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# New → Blueprint → pick this repo. Render will ask for every `sync: false` value.
+services:
+  - type: web
+    name: docrhino
+    runtime: docker
+    plan: starter            # free also works, but sleeps after 15 min idle (and pauses the indexing worker)
+    region: oregon           # pick the region closest to your Supabase project
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PUBLIC_URL
+        sync: false          # e.g. https://docrhino.onrender.com (or your custom domain)
+      - key: DATABASE_URL
+        sync: false          # Supabase → Connect → Session pooler URI
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false          # optional; leave blank for JWKS (asymmetric keys)
+      - key: STORAGE_BUCKET
+        value: docrhino-documents
+      - key: AI_PROVIDER
+        value: gemini
+      - key: EMBEDDING_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_CHAT_MODEL
+        value: gemini-3.5-flash
+      - key: OPENAI_API_KEY
+        sync: false          # optional
+      - key: ANTHROPIC_API_KEY
+        sync: false          # optional
+      - key: RESEND_API_KEY
+        sync: false          # optional: email invitations
+      - key: AUTH_GOOGLE_ENABLED
+        value: "false"
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: INGEST_WORKERS
+        value: "2"
+      - key: DB_POOL_MAX
+        value: "10"

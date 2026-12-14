@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page not found · DocRhino</title>
+<link rel="icon" href="/static/brand/mark.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/theme.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem('dr.theme') || 'dark';</script>
+<style>
+main { position: relative; z-index: 1; min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 24px; }
+.code { font-size: 96px; font-weight: 800; letter-spacing: -.05em; line-height: 1; background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+h1 { font-size: 22px; margin-top: 12px; }
+p { color: var(--text-2); margin: 8px auto 24px; max-width: 380px; line-height: 1.6; }
+img { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 18px; }
+.row { display: flex; gap: 10px; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<main><div>
+  <img src="/static/brand/mark.svg" alt="DocRhino">
+  <div class="code">404</div>
+  <h1>This page wandered off the savanna</h1>
+  <p>The link may be old or mistyped. Your documents are safe where you left them.</p>
+  <div class="row"><a class="btn-primary" href="/app" style="text-decoration:none;display:inline-flex">Open DocRhino</a><a class="btn-ghost" href="/">Home</a></div>
+</div></main>
+</body>
+</html>

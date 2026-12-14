@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invitation · DocRhino</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/static/brand/mark.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#0f1b3d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/theme.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem('dr.theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');</script>
+<style>
+body { overflow: auto; }
+.center { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.card { width: min(460px, 100%); padding: 34px 32px 30px; border-radius: 24px; background: var(--bg-elev); border: 1px solid var(--border-strong); box-shadow: var(--shadow); text-align: center; }
+.logo { width: 64px; height: 64px; border-radius: 18px; margin: 0 auto 20px; display: block; box-shadow: 0 12px 30px -10px rgba(177,0,205,.6); }
+h1 { font-size: 22px; letter-spacing: -.02em; line-height: 1.3; }
+h1 b { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { margin-top: 10px; color: var(--text-2); font-size: 14.5px; line-height: 1.6; }
+.facts { margin: 22px 0; display: grid; gap: 1px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--border); text-align: left; }
+.facts div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; background: var(--surface); font-size: 13.5px; }
+.facts span:first-child { color: var(--text-3); }
+.facts span:last-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; flex-direction: column; gap: 10px; }
+.actions .btn-primary, .actions .btn-ghost { width: 100%; padding: 12px; }
+.small { margin-top: 16px; font-size: 12.5px; color: var(--text-3); line-height: 1.5; }
+</style>
+</head>
+<body>
+<script src="/static/js/docrhino.js"></script>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<main class="center">
+  <div class="card" id="card" aria-live="polite">
+    <img class="logo" src="/static/brand/mark.svg" alt="DocRhino">
+    <h1>Opening your invitation…</h1>
+  </div>
+</main>
+<div class="toasts" id="toasts"></div>
+<script>
+(async () => {
+  const { $, esc, api } = DR;
+  DR.initTheme();
+  const token = location.pathname.split('/').pop();
+  const card = $('card');
+  const head = '<img class="logo" src="/static/brand/mark.svg" alt="DocRhino">';
+  const fail = (title, msg) => { card.innerHTML = `${head}<h1>${esc(title)}</h1><p class="lead">${esc(msg)}</p><div class="actions" style="margin-top:22px"><a class="btn-ghost" href="/app">Go to DocRhino</a></div>`; };
+
+  let inv;
+  try { inv = await api(`/api/v1/invitations/${encodeURIComponent(token)}`, { redirectOn401: false }); }
+  catch (e) { return fail('This invitation can\'t be used', e.message); }
+
+  const me = await fetch('/api/v1/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const roleText = { admin: 'Admin: manage members, keys and settings', member: 'Member: upload documents and ask questions', viewer: 'Viewer: ask questions and read documents' }[inv.role];
+  const signedInAs = me?.user?.email;
+  const matches = signedInAs && signedInAs.toLowerCase() === inv.email.toLowerCase();
+  const next = encodeURIComponent(location.pathname);
+
+  card.innerHTML = `${head}
+    <h1>Join <b>${esc(inv.workspace)}</b></h1>
+    <p class="lead">${esc(inv.invited_by || 'A teammate')} invited you to collaborate on DocRhino.</p>
+    <div class="facts">
+      <div><span>Workspace</span><span>${esc(inv.workspace)}</span></div>
+      <div><span>Your role</span><span style="text-transform:capitalize">${esc(inv.role)}</span></div>
+      <div><span>Invitation for</span><span>${esc(inv.email)}</span></div>
+      <div><span>Expires</span><span>${new Date(inv.expires_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>
+    </div>
+    <div class="actions">${matches
+      ? '<button class="btn-primary" id="accept">Accept invitation</button>'
+      : signedInAs
+        ? `<button class="btn-primary" id="switch">Sign in as ${esc(inv.email)}</button>`
+        : `<a class="btn-primary" href="/signup?next=${next}" style="text-decoration:none">Create an account</a><a class="btn-ghost" href="/login?next=${next}">I already have an account</a>`}</div>
+    <p class="small">${esc(roleText)}.${signedInAs && !matches ? ` You're signed in as ${esc(signedInAs)}.` : ''}</p>`;
+
+  $('accept')?.addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Joining…';
+    try {
+      const r = await api(`/api/v1/invitations/${encodeURIComponent(token)}/accept`, { method: 'POST' });
+      localStorage.setItem('dr.ws', r.workspace_id);
+      location.replace('/app');
+    } catch (x) { e.target.disabled = false; e.target.textContent = 'Accept invitation'; DR.toast(x.message, 'error'); }
+  });
+  $('switch')?.addEventListener('click', async () => {
+    await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    location.href = `/login?next=${next}`;
+  });
+})();
+</script>
+</body>
+</html>

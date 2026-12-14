@@ -7,6 +7,7 @@ Supports OpenAI and Google Gemini (selected via EMBEDDING_PROVIDER).
 Focused solely on vector embeddings for RAG retrieval.
 """
 
+import asyncio
 import logging
 from typing import List
 from ..core.config import get_settings
@@ -57,7 +58,8 @@ class EmbeddingService:
             if self.provider == "gemini":
                 embeddings = await self._embed_gemini(texts, task_type)
             else:
-                response = self.openai_client.embeddings.create(
+                response = await asyncio.to_thread(
+                    self.openai_client.embeddings.create,
                     model=self.embed_model,
                     input=texts
                 )

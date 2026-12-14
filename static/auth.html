@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in · DocRhino</title>
+<meta name="description" content="Sign in to DocRhino, AI document intelligence for teams.">
+<link rel="icon" href="/static/brand/mark.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="manifest" href="/static/site.webmanifest">
+<meta name="theme-color" content="#0f1b3d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/theme.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem('dr.theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');</script>
+<style>
+body { overflow: auto; }
+.split { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); position: relative; z-index: 1; }
+
+/* Brand panel */
+.panel { position: relative; overflow: hidden; padding: 44px 52px; display: flex; flex-direction: column; color: #eef0fb;
+  background: radial-gradient(900px 520px at 85% -10%, rgba(177,0,205,.45), transparent 60%), radial-gradient(700px 500px at -10% 110%, rgba(109,93,252,.45), transparent 60%), linear-gradient(160deg, #0f1b3d 0%, #0a1130 60%, #0b0d22 100%); }
+.panel::after { content: ''; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 48px 48px; mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%); pointer-events: none; }
+.panel > * { position: relative; z-index: 1; }
+.panel .brand-name { color: #fff; font-size: 19px; }
+.panel .brand-tag { color: rgba(238,240,251,.6); }
+.panel-body { margin: auto 0; max-width: 520px; padding: 40px 0; }
+.panel h1 { font-size: clamp(30px, 3.4vw, 44px); line-height: 1.08; letter-spacing: -.035em; font-weight: 800; }
+.panel h1 .grad { background: linear-gradient(90deg, #c9b8ff, #f08bff 55%, #ff8fc3); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.panel p.lead { margin-top: 16px; font-size: 16px; line-height: 1.6; color: rgba(238,240,251,.74); }
+.points { margin-top: 30px; display: grid; gap: 14px; }
+.point { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: rgba(238,240,251,.82); line-height: 1.5; }
+.point .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); }
+.point .ic svg { width: 15px; height: 15px; color: #f0a6ff; }
+.point b { color: #fff; font-weight: 600; }
+.answer-card { margin-top: 34px; padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); font-size: 13.5px; line-height: 1.6; color: rgba(238,240,251,.85); max-width: 500px; }
+.answer-card .q { font-weight: 600; color: #fff; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.answer-card .q svg { width: 14px; height: 14px; color: #f0a6ff; }
+.cite { display: inline-flex; align-items: center; padding: 0 7px; margin: 0 2px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #6d5dfc, #b100cd); vertical-align: 1px; }
+.panel-foot { font-size: 12.5px; color: rgba(238,240,251,.5); display: flex; gap: 18px; flex-wrap: wrap; }
+
+/* Form side */
+.side { display: flex; flex-direction: column; padding: 28px 32px; }
+.side-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.side-top .mobile-brand { display: none; }
+.form-wrap { margin: auto; width: min(400px, 100%); padding: 30px 0; }
+.form-wrap h2 { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+.form-wrap .sub { color: var(--text-2); font-size: 14px; margin-top: 6px; line-height: 1.55; }
+form { margin-top: 26px; display: flex; flex-direction: column; gap: 16px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; }
+.pw { position: relative; }
+.pw .input { padding-right: 42px; }
+.pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--text-3); }
+.pw button:hover { color: var(--text); background: var(--surface-hover); }
+.pw button svg { width: 16px; height: 16px; }
+.btn-primary.full { width: 100%; padding: 12px 14px; }
+.divider { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 12px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.btn-google { width: 100%; display: inline-flex; justify-content: center; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-elev); font-weight: 600; font-size: 14px; text-decoration: none; }
+.btn-google:hover { background: var(--surface-hover); }
+.switch { margin-top: 22px; font-size: 13.5px; color: var(--text-2); text-align: center; }
+.notice { display: flex; gap: 12px; padding: 16px; border-radius: 14px; background: var(--brand-gradient-soft); border: 1px solid var(--border); font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+.notice svg { width: 20px; height: 20px; color: var(--accent-ink); flex-shrink: 0; margin-top: 1px; }
+.notice b { color: var(--text); }
+.strength { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; margin-top: 2px; }
+.strength i { display: block; height: 100%; width: 0; transition: width .25s, background .25s; }
+.legal { margin-top: 14px; font-size: 12px; color: var(--text-3); text-align: center; line-height: 1.5; }
+.spin-sm { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .7s linear infinite; }
+[hidden] { display: none !important; }
+
+@media (max-width: 920px) {
+  .split { grid-template-columns: 1fr; }
+  .panel { display: none; }
+  .side-top .mobile-brand { display: flex; }
+}
+</style>
+</head>
+<body>
+<script src="/static/js/docrhino.js"></script>
+<div class="split">
+  <!-- Brand panel -->
+  <aside class="panel" aria-hidden="true">
+    <a class="brand" href="/"><span class="brand-mark"><img src="/static/brand/mark.svg" alt=""></span>
+      <div><div class="brand-name">Doc<b>Rhino</b></div><div class="brand-tag">Document intelligence for teams</div></div></a>
+    <div class="panel-body">
+      <h1>Every document your team owns, <span class="grad">answerable in seconds.</span></h1>
+      <p class="lead">Upload contracts, handbooks, decks and spreadsheets. Ask in plain English. Get answers cited to the exact page, inside a workspace only your team can see.</p>
+      <div class="points">
+        <div class="point"><span class="ic"><svg><use href="#i-shield"/></svg></span><span><b>Isolated workspaces.</b> Each team's data is fenced off by Postgres row-level security, not just app code.</span></div>
+        <div class="point"><span class="ic"><svg><use href="#i-users"/></svg></span><span><b>Built for teams.</b> Owners, admins, members and viewers, with invitations and a full audit trail.</span></div>
+        <div class="point"><span class="ic"><svg><use href="#i-quote"/></svg></span><span><b>Answers you can check.</b> Every claim links to the passage and page it came from.</span></div>
+      </div>
+      <div class="answer-card">
+        <div class="q"><svg><use href="#i-spark"/></svg>What's our notice period for contractors?</div>
+        Contractors need <b style="color:#fff">30 days' written notice</b> <span class="cite">1</span>, reduced to 14 days during the first 90 days of an engagement <span class="cite">2</span>.
+      </div>
+    </div>
+    <div class="panel-foot"><span>Row-level security</span><span>HttpOnly sessions</span><span>Audit log</span><span>Scoped API keys</span></div>
+  </aside>
+
+  <!-- Forms -->
+  <main class="side">
+    <div class="side-top">
+      <a class="brand mobile-brand" href="/"><span class="brand-mark"><img src="/static/brand/mark.svg" alt=""></span><div class="brand-name">Doc<b>Rhino</b></div></a>
+      <span></span>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Toggle theme"><svg><use href="#i-sun" data-theme-icon/></svg></button>
+    </div>
+
+    <div class="form-wrap">
+      <!-- Sign in -->
+      <section data-view="login" hidden>
+        <h2>Welcome back</h2>
+        <p class="sub">Sign in to your DocRhino workspace.</p>
+        <div class="notice" id="inviteNote" hidden style="margin-top:18px"><svg><use href="#i-mail"/></svg><span>Sign in with the address your invitation was sent to, and you'll join the workspace right after.</span></div>
+        <form id="loginForm" novalidate>
+          <div class="form-error" id="loginErr" role="alert"></div>
+          <div class="field"><label for="lEmail">Work email</label><input class="input" id="lEmail" type="email" autocomplete="email" required placeholder="you@company.com"></div>
+          <div class="field">
+            <div class="row-between"><label for="lPass">Password</label><a class="link-btn" href="/forgot" data-link style="font-size:12.5px">Forgot password?</a></div>
+            <div class="pw"><input class="input" id="lPass" type="password" autocomplete="current-password" required placeholder="••••••••"><button type="button" data-peek aria-label="Show password"><svg><use href="#i-eye"/></svg></button></div>
+          </div>
+          <button class="btn-primary full" type="submit">Sign in</button>
+          <div data-google hidden><div class="divider">or</div><a class="btn-google" href="/auth/google" style="margin-top:16px"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</a></div>
+        </form>
+        <p class="switch">New to DocRhino? <a class="link-btn" href="/signup" data-link>Create an account</a></p>
+      </section>
+
+      <!-- Sign up -->
+      <section data-view="signup" hidden>
+        <h2>Create your account</h2>
+        <p class="sub">Free for small teams. You'll get your own workspace straight away.</p>
+        <form id="signupForm" novalidate>
+          <div class="form-error" id="signupErr" role="alert"></div>
+          <div class="field"><label for="sName">Full name</label><input class="input" id="sName" autocomplete="name" required maxlength="80" placeholder="Ada Lovelace"></div>
+          <div class="field"><label for="sEmail">Work email</label><input class="input" id="sEmail" type="email" autocomplete="email" required placeholder="you@company.com"></div>
+          <div class="field">
+            <label for="sPass">Password</label>
+            <div class="pw"><input class="input" id="sPass" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"><button type="button" data-peek aria-label="Show password"><svg><use href="#i-eye"/></svg></button></div>
+            <div class="strength" aria-hidden="true"><i id="strength"></i></div>
+          </div>
+          <button class="btn-primary full" type="submit">Create account</button>
+          <div data-google hidden><div class="divider">or</div><a class="btn-google" href="/auth/google" style="margin-top:16px">Continue with Google</a></div>
+        </form>
+        <p class="legal">By creating an account you agree to keep uploads to documents you're allowed to share with DocRhino.</p>
+        <p class="switch">Already have an account? <a class="link-btn" href="/login" data-link>Sign in</a></p>
+      </section>
+
+      <!-- Check email -->
+      <section data-view="confirm" hidden>
+        <h2>Check your inbox</h2>
+        <div class="notice" style="margin-top:18px"><svg><use href="#i-mail"/></svg><span>We sent a confirmation link to <b id="confirmEmail"></b>. Open it on this device to finish creating your account.</span></div>
+        <p class="switch">Wrong address? <a class="link-btn" href="/signup" data-link>Start again</a></p>
+      </section>
+
+      <!-- Forgot -->
+      <section data-view="forgot" hidden>
+        <h2>Reset your password</h2>
+        <p class="sub">Enter your email and we'll send you a link to choose a new password.</p>
+        <form id="forgotForm" novalidate>
+          <div class="form-error" id="forgotErr" role="alert"></div>
+          <div class="field"><label for="fEmail">Email</label><input class="input" id="fEmail" type="email" autocomplete="email" required placeholder="you@company.com"></div>
+          <button class="btn-primary full" type="submit">Send reset link</button>
+        </form>
+        <div class="notice" id="forgotDone" hidden style="margin-top:20px"><svg><use href="#i-check"/></svg><span>If an account exists for that address, a reset link is on its way. It expires in an hour.</span></div>
+        <p class="switch"><a class="link-btn" href="/login" data-link>Back to sign in</a></p>
+      </section>
+
+      <!-- Reset (from email link) -->
+      <section data-view="reset" hidden>
+        <h2>Choose a new password</h2>
+        <p class="sub">You're signed in from your reset link. Pick a new password to finish.</p>
+        <form id="resetForm" novalidate>
+          <div class="form-error" id="resetErr" role="alert"></div>
+          <div class="field"><label for="rPass">New password</label>
+            <div class="pw"><input class="input" id="rPass" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"><button type="button" data-peek aria-label="Show password"><svg><use href="#i-eye"/></svg></button></div></div>
+          <button class="btn-primary full" type="submit">Save password</button>
+        </form>
+      </section>
+
+      <!-- Callback -->
+      <section data-view="callback" hidden>
+        <h2>Signing you in…</h2>
+        <p class="sub" id="cbMsg">One moment while we finish setting up your session.</p>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+(() => {
+  const { $, api, toast } = DR;
+  DR.initTheme($('themeBtn'));
+  const params = new URLSearchParams(location.search);
+  const safeNext = (n) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/app');
+  const next = safeNext(params.get('next'));
+  const keepNext = (href) => (params.get('next') ? `${href}?next=${encodeURIComponent(params.get('next'))}` : href);
+  if (next.startsWith('/invite/')) $('inviteNote').hidden = false;
+
+  const VIEWS = { '/login': 'login', '/signup': 'signup', '/forgot': 'forgot', '/reset-password': 'reset', '/auth/callback': 'callback' };
+  function show(view, push) {
+    document.querySelectorAll('[data-view]').forEach((s) => { s.hidden = s.dataset.view !== view; });
+    const title = { login: 'Sign in', signup: 'Create account', forgot: 'Reset password', reset: 'New password', confirm: 'Check your inbox', callback: 'Signing in' }[view];
+    document.title = `${title} · DocRhino`;
+    const path = Object.keys(VIEWS).find((k) => VIEWS[k] === view);
+    if (push && path) history.pushState(null, '', keepNext(path));
+    document.querySelector(`[data-view="${view}"] input`)?.focus();
+  }
+  document.querySelectorAll('[data-link]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); show(VIEWS[a.getAttribute('href')], true); }));
+  window.addEventListener('popstate', () => show(VIEWS[location.pathname] || 'login'));
+
+  document.querySelectorAll('[data-peek]').forEach((b) => b.addEventListener('click', () => {
+    const i = b.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password';
+    b.setAttribute('aria-label', i.type === 'password' ? 'Show password' : 'Hide password');
+  }));
+
+  api('/auth/config', { redirectOn401: false }).then((c) => { if (c?.google) document.querySelectorAll('[data-google]').forEach((n) => { n.hidden = false; n.querySelector('a').href = `/auth/google?next=${encodeURIComponent(next)}`; }); }).catch(() => {});
+
+  function busy(form, on, label) {
+    const b = form.querySelector('button[type=submit]');
+    if (on) { b.dataset.label = b.textContent; b.innerHTML = `<span class="spin-sm"></span>${label || 'Please wait…'}`; b.disabled = true; }
+    else { b.textContent = b.dataset.label; b.disabled = false; }
+  }
+  const err = (id, msg) => { const e = $(id); e.textContent = msg || ''; e.classList.toggle('show', !!msg); };
+  const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('lEmail').value.trim(), password = $('lPass').value;
+    if (!validEmail(email)) return err('loginErr', 'Enter a valid email address.');
+    if (!password) return err('loginErr', 'Enter your password.');
+    err('loginErr'); busy(e.target, true, 'Signing in…');
+    try { await api('/auth/login', { method: 'POST', body: { email, password } }); location.replace(next); }
+    catch (x) { err('loginErr', x.message); busy(e.target, false); }
+  });
+
+  $('sPass').addEventListener('input', (e) => {
+    const v = e.target.value; let s = 0;
+    if (v.length >= 8) s++; if (v.length >= 12) s++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++;
+    const bar = $('strength'); bar.style.width = `${(s / 5) * 100}%`;
+    bar.style.background = s <= 1 ? 'var(--danger)' : s <= 3 ? 'var(--warning)' : 'var(--success)';
+  });
+
+  $('signupForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const full_name = $('sName').value.trim(), email = $('sEmail').value.trim(), password = $('sPass').value;
+    if (!full_name) return err('signupErr', 'Tell us your name.');
+    if (!validEmail(email)) return err('signupErr', 'Enter a valid email address.');
+    if (password.length < 8) return err('signupErr', 'Use at least 8 characters for your password.');
+    err('signupErr'); busy(e.target, true, 'Creating account…');
+    try {
+      const r = await api('/auth/signup', { method: 'POST', body: { email, password, full_name, next } });
+      if (r.status === 'signed_in') return location.replace(next);
+      $('confirmEmail').textContent = email; show('confirm');
+    } catch (x) { err('signupErr', x.message); busy(e.target, false); }
+  });
+
+  $('forgotForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('fEmail').value.trim();
+    if (!validEmail(email)) return err('forgotErr', 'Enter a valid email address.');
+    err('forgotErr'); busy(e.target, true, 'Sending…');
+    try { await api('/auth/forgot', { method: 'POST', body: { email } }); e.target.hidden = true; $('forgotDone').hidden = false; }
+    catch (x) { err('forgotErr', x.message); busy(e.target, false); }
+  });
+
+  $('resetForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const password = $('rPass').value;
+    if (password.length < 8) return err('resetErr', 'Use at least 8 characters.');
+    err('resetErr'); busy(e.target, true, 'Saving…');
+    try { await api('/auth/password', { method: 'POST', body: { password }, redirectOn401: false }); toast('Password updated', 'success'); setTimeout(() => location.replace('/app'), 600); }
+    catch (x) { err('resetErr', x.status === 401 ? 'Your reset link has expired. Request a new one.' : x.message); busy(e.target, false); }
+  });
+
+  // Email-confirmation, password-recovery and OAuth links land here with tokens in the URL fragment
+  async function handleCallback() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search); // drop tokens from the address bar
+    if (h.get('error_description')) { $('cbMsg').textContent = h.get('error_description'); return; }
+    if (!h.get('access_token')) { show('login'); return; }
+    try {
+      await api('/auth/session', { method: 'POST', body: { access_token: h.get('access_token'), refresh_token: h.get('refresh_token') || '' } });
+      if (h.get('type') === 'recovery') { history.replaceState(null, '', '/reset-password'); show('reset'); }
+      else location.replace(next);
+    } catch (x) { $('cbMsg').textContent = x.message; }
+  }
+
+  const view = VIEWS[location.pathname] || 'login';
+  show(view);
+  if (view === 'callback') handleCallback();
+  if (view === 'login' || view === 'signup') {
+    // Already signed in? Skip the form.
+    fetch('/api/v1/me', { credentials: 'same-origin' }).then((r) => { if (r.ok) location.replace(next); }).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>

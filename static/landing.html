@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocRhino · AI document intelligence for teams</title>
+<meta name="description" content="DocRhino gives your team one place to upload contracts, handbooks, reports and decks, and ask questions in plain English. Every answer cites the exact page it came from.">
+<meta property="og:title" content="DocRhino · AI document intelligence for teams">
+<meta property="og:description" content="Ask your team's documents anything. Cited answers, private workspaces, roles, audit logs and an API.">
+<meta property="og:image" content="/static/brand/icon-512.png">
+<link rel="icon" href="/static/brand/mark.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="manifest" href="/static/site.webmanifest">
+<meta name="theme-color" content="#0f1b3d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/theme.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem('dr.theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');</script>
+<style>
+html { scroll-behavior: smooth; }
+body { overflow-x: hidden; overflow-y: auto; height: auto; }
+.container { width: min(1180px, 100% - 48px); margin: 0 auto; }
+section { position: relative; z-index: 1; }
+
+/* Nav */
+.nav { position: sticky; top: 0; z-index: 30; backdrop-filter: blur(14px) saturate(1.4); background: color-mix(in srgb, var(--bg) 72%, transparent); border-bottom: 1px solid transparent; transition: border-color .2s; }
+.nav.scrolled { border-bottom-color: var(--border); }
+.nav .container { display: flex; align-items: center; gap: 28px; height: 68px; }
+.logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 800; font-size: 19px; letter-spacing: -.03em; }
+.logo img { width: 34px; height: 34px; }
+.nav-links { display: flex; gap: 24px; font-size: 14px; }
+.nav-links a { color: var(--text-2); text-decoration: none; }
+.nav-links a:hover { color: var(--text); }
+.nav .grow { flex: 1; }
+.nav .actions { display: flex; align-items: center; gap: 10px; }
+.btn-lg { padding: 13px 22px; font-size: 15px; border-radius: 13px; }
+a.btn-primary, a.btn-ghost { text-decoration: none; }
+
+/* Hero */
+.hero { padding: 84px 0 40px; text-align: center; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 99px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 13px; color: var(--text-2); }
+.eyebrow b { padding: 2px 9px; border-radius: 99px; background: var(--brand-gradient); color: #fff; font-size: 11.5px; font-weight: 600; }
+.hero h1 { margin: 26px auto 0; max-width: 900px; font-size: clamp(40px, 6.4vw, 76px); line-height: 1.02; letter-spacing: -.045em; font-weight: 800; }
+.grad { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .sub { margin: 22px auto 0; max-width: 640px; font-size: clamp(16px, 1.6vw, 19px); line-height: 1.6; color: var(--text-2); }
+.hero .ctas { margin-top: 34px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.hero .fine { margin-top: 16px; font-size: 13px; color: var(--text-3); }
+
+/* Product mock */
+.mock-wrap { margin: 64px auto 0; max-width: 1080px; perspective: 1800px; }
+.mock { border-radius: 22px; border: 1px solid var(--border-strong); background: var(--bg-elev); box-shadow: 0 50px 120px -40px rgba(109,93,252,.45), 0 30px 60px -30px rgba(0,0,0,.5); overflow: hidden; transform: rotateX(8deg) scale(.98); transform-origin: top; transition: transform 1s var(--ease); text-align: left; }
+.mock.in { transform: none; }
+.mock-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.mock-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--surface-2); }
+.mock-bar .url { margin-left: 14px; flex: 1; max-width: 360px; padding: 5px 12px; border-radius: 8px; background: var(--surface); font-size: 12px; color: var(--text-3); font-family: var(--mono); }
+.mock-body { display: grid; grid-template-columns: 220px 1fr 300px; min-height: 440px; }
+.m-side { border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.m-ws { display: flex; gap: 9px; align-items: center; padding: 8px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 12px; }
+.m-ws span:first-child { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg,#2b3d73,#b100cd); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.m-ws small { display: block; color: var(--text-3); font-size: 11px; }
+.m-nav { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px; color: var(--text-2); }
+.m-nav svg { width: 15px; height: 15px; }
+.m-nav.on { background: var(--surface-2); color: var(--text); }
+.m-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); margin: 14px 10px 4px; }
+.m-doc { display: flex; align-items: center; gap: 8px; padding: 6px 10px; color: var(--text-2); font-size: 12.5px; }
+.m-doc i { width: 22px; height: 22px; border-radius: 6px; font-style: normal; font-size: 8.5px; font-weight: 700; display: grid; place-items: center; color: #fff; text-transform: uppercase; flex-shrink: 0; }
+.m-chat { padding: 26px 28px; display: flex; flex-direction: column; gap: 20px; }
+.m-q { align-self: flex-end; max-width: 80%; padding: 11px 16px; border-radius: 16px 16px 4px 16px; background: var(--brand-gradient); color: #fff; font-size: 14px; }
+.m-a { display: flex; gap: 12px; }
+.m-a .av { width: 32px; height: 32px; border-radius: 10px; background: #F3EEE3; overflow: hidden; flex-shrink: 0; }
+.m-a .av img { width: 100%; height: 100%; display: block; }
+.m-a .tx { font-size: 14px; line-height: 1.7; color: var(--text); }
+.m-a .tx p + p { margin-top: 8px; }
+.cite { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; margin: 0 1px; border-radius: 5px; font-size: 10.5px; font-weight: 700; color: var(--accent-ink); background: rgba(177,0,205,.14); border: 1px solid rgba(177,0,205,.3); vertical-align: 2px; }
+.m-src { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.m-src span { display: inline-flex; gap: 7px; align-items: center; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; color: var(--text-2); }
+.m-src b { width: 17px; height: 17px; border-radius: 5px; background: var(--brand-gradient); color: #fff; font-size: 10px; display: grid; place-items: center; }
+.m-typing { display: flex; gap: 4px; padding-left: 44px; }
+.m-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); animation: bounce 1.2s infinite; }
+.m-typing i:nth-child(2) { animation-delay: .15s; } .m-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-5px); opacity: 1; } }
+.m-panel { border-left: 1px solid var(--border); padding: 18px; display: flex; flex-direction: column; gap: 14px; background: var(--surface); }
+.m-panel h5 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); font-weight: 600; }
+.m-passage { padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-elev); font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
+.m-passage .h { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-3); margin-bottom: 6px; }
+.m-passage mark { background: rgba(177,0,205,.2); color: var(--text); border-radius: 3px; padding: 0 2px; }
+.m-team { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-2); }
+.m-team .avs { display: flex; }
+.m-team .avs span { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--bg-elev); margin-left: -7px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; }
+.m-team .avs span:first-child { margin-left: 0; }
+
+/* Sections */
+.section { padding: 110px 0 0; }
+.kicker { font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-ink); }
+.section h2 { margin-top: 12px; font-size: clamp(30px, 4vw, 46px); line-height: 1.08; letter-spacing: -.035em; font-weight: 800; max-width: 760px; }
+.section .lead { margin-top: 16px; font-size: 17px; line-height: 1.65; color: var(--text-2); max-width: 640px; }
+.center { text-align: center; }
+.center h2, .center .lead { margin-left: auto; margin-right: auto; }
+
+.features { margin-top: 54px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.feat { padding: 26px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); transition: transform .25s var(--ease), border-color .25s; }
+.feat:hover { transform: translateY(-3px); border-color: var(--border-strong); }
+[data-theme="light"] .feat { background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 10px 30px -16px rgba(30,41,99,.16); }
+.feat .ic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--brand-gradient-soft); border: 1px solid var(--border); }
+.feat .ic svg { width: 21px; height: 21px; color: var(--accent-ink); }
+.feat h3 { margin-top: 18px; font-size: 17px; font-weight: 700; letter-spacing: -.015em; }
+.feat p { margin-top: 8px; font-size: 14.5px; line-height: 1.6; color: var(--text-2); }
+
+.steps { margin-top: 54px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; counter-reset: s; position: relative; }
+.steps::before { content: ''; position: absolute; top: 23px; left: 12%; right: 12%; height: 2px; background: var(--brand-gradient); opacity: .35; }
+.step { text-align: center; padding: 0 16px; position: relative; }
+.step .n { width: 48px; height: 48px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--brand-gradient); box-shadow: 0 10px 30px -10px rgba(177,0,205,.6); }
+.step h4 { margin-top: 18px; font-size: 16px; font-weight: 700; }
+.step p { margin-top: 6px; font-size: 14px; color: var(--text-2); line-height: 1.55; }
+
+.split { margin-top: 54px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+.checks { display: flex; flex-direction: column; gap: 18px; }
+.check { display: flex; gap: 14px; }
+.check .ic { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--success) 14%, transparent); }
+.check .ic svg { width: 16px; height: 16px; color: var(--success); }
+.check b { font-size: 15px; }
+.check p { margin-top: 3px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.code { border-radius: 18px; border: 1px solid var(--border-strong); background: #0b0e1f; color: #d9dcf2; font-family: var(--mono); font-size: 12.5px; line-height: 1.75; overflow: hidden; box-shadow: 0 40px 80px -40px rgba(0,0,0,.6); }
+.code .tabs2 { display: flex; gap: 2px; padding: 10px 12px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.code .tabs2 span { padding: 7px 12px; font-size: 12px; color: #8c92bd; border-radius: 8px 8px 0 0; }
+.code .tabs2 span.on { color: #fff; background: rgba(255,255,255,.06); }
+.code pre { padding: 18px 20px; overflow-x: auto; margin: 0; }
+.code .c { color: #6f769f; } .code .s { color: #f0a6ff; } .code .k { color: #9ecbff; } .code .p { color: #ffb38a; }
+
+.roles { margin-top: 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.role { padding: 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.role b { font-size: 14px; text-transform: capitalize; }
+.role p { margin-top: 5px; font-size: 12.5px; color: var(--text-3); line-height: 1.5; }
+
+.cta { margin: 120px auto 0; padding: 64px 32px; border-radius: 28px; text-align: center; position: relative; overflow: hidden; border: 1px solid var(--border-strong); background: radial-gradient(800px 300px at 50% -10%, rgba(177,0,205,.35), transparent 70%), linear-gradient(180deg, #0f1b3d, #0b1230); color: #fff; }
+.cta h2 { font-size: clamp(30px, 4vw, 48px); font-weight: 800; letter-spacing: -.035em; line-height: 1.08; }
+.cta p { margin: 14px auto 0; max-width: 520px; color: rgba(255,255,255,.75); font-size: 17px; line-height: 1.6; }
+.cta .ctas { margin-top: 30px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.cta .btn-ghost { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.2); }
+.cta img.bg { position: absolute; right: -40px; bottom: -60px; width: 340px; opacity: .08; pointer-events: none; }
+
+footer { margin-top: 80px; padding: 34px 0 40px; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--text-3); position: relative; z-index: 1; }
+footer .container { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+footer a { color: var(--text-2); text-decoration: none; }
+footer a:hover { color: var(--text); }
+footer .grow { flex: 1; }
+
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } .mock { transform: none; } }
+
+@media (max-width: 1000px) {
+  .mock-body { grid-template-columns: 1fr; } .m-side, .m-panel { display: none; }
+  .features { grid-template-columns: 1fr 1fr; } .split { grid-template-columns: 1fr; } .roles { grid-template-columns: 1fr 1fr; }
+  .steps { grid-template-columns: 1fr 1fr; gap: 34px 0; } .steps::before { display: none; }
+}
+@media (max-width: 680px) { .nav-links, .nav .hide-sm { display: none; } .features { grid-template-columns: 1fr; } .hero { padding-top: 56px; } .section { padding-top: 80px; } }
+</style>
+</head>
+<body>
+<script src="/static/js/docrhino.js"></script>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<div class="grid-overlay" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <div class="container">
+    <a class="logo" href="/" aria-label="DocRhino home"><img src="/static/brand/mark.svg" alt=""><span>DocRhino</span></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#features">Product</a><a href="#how">How it works</a><a href="#security">Security</a><a href="#developers">Developers</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="actions" id="navActions">
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle theme"><svg><use href="#i-sun" data-theme-icon/></svg></button>
+      <a class="btn-ghost hide-sm" href="/login">Sign in</a>
+      <a class="btn-primary btn-sm" href="/signup">Get started</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero container">
+    <span class="eyebrow reveal"><b>New</b>Shared workspaces, roles &amp; an API for your whole team</span>
+    <h1 class="reveal">Your team's documents,<br><span class="grad">finally answering back.</span></h1>
+    <p class="sub reveal">Upload contracts, handbooks, reports and decks into a private workspace. Anyone on your team can ask a question in plain English and get an answer that cites the exact page it came from.</p>
+    <div class="ctas reveal">
+      <a class="btn-primary btn-lg" href="/signup">Create a free workspace <svg width="16" height="16"><use href="#i-arrow"/></svg></a>
+      <a class="btn-ghost btn-lg" href="#how">See how it works</a>
+    </div>
+    <div class="fine reveal">Free plan: 5 seats, 100 documents, 500 questions a month.</div>
+
+    <div class="mock-wrap reveal" aria-hidden="true">
+      <div class="mock" id="mock">
+        <div class="mock-bar"><i></i><i></i><i></i><span class="url">docrhino.app/app/chat</span></div>
+        <div class="mock-body">
+          <div class="m-side">
+            <div class="m-ws"><span>AC</span><div><div style="font-weight:600">Acme Legal</div><small>Team plan · 8 members</small></div></div>
+            <div class="m-nav"><svg><use href="#i-grid"/></svg>Dashboard</div>
+            <div class="m-nav on"><svg><use href="#i-chat"/></svg>Ask</div>
+            <div class="m-nav"><svg><use href="#i-book"/></svg>Documents</div>
+            <div class="m-nav"><svg><use href="#i-users"/></svg>Team</div>
+            <div class="m-label">Documents</div>
+            <div class="m-doc"><i style="background:#d9473b">pdf</i>Master Services Agreement</div>
+            <div class="m-doc"><i style="background:#2b7fd6">doc</i>Data Processing Addendum</div>
+            <div class="m-doc"><i style="background:#e8732c">ppt</i>Q3 Board Update</div>
+            <div class="m-doc"><i style="background:#1f9d63">xls</i>Vendor Renewals 2026</div>
+          </div>
+          <div class="m-chat">
+            <div class="m-q">When can we terminate the MSA, and how much notice do we need to give?</div>
+            <div class="m-a"><span class="av"><img src="/static/brand/mark.svg" alt=""></span>
+              <div><div class="tx" id="mockAnswer"></div><div class="m-src" id="mockSrc" style="opacity:0;transition:opacity .4s"></div></div></div>
+          </div>
+          <div class="m-panel">
+            <h5>Cited passage 1</h5>
+            <div class="m-passage"><div class="h"><span>Master Services Agreement</span><span>p. 14</span></div>
+              12.2 Termination for convenience. Either party may terminate this Agreement <mark>for any reason upon ninety (90) days' prior written notice</mark> to the other party…</div>
+            <h5>Workspace</h5>
+            <div class="m-team"><div class="avs"><span style="background:#7c5cff">MR</span><span style="background:#e0559a">JK</span><span style="background:#1f9d63">TS</span><span style="background:#e8732c">+5</span></div>8 people can ask</div>
+            <div class="m-passage" style="display:flex;gap:10px;align-items:center"><svg width="16" height="16" style="color:var(--success);flex-shrink:0"><use href="#i-shield"/></svg><span>Isolated by Postgres row-level security</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container" id="features">
+    <div class="center reveal">
+      <div class="kicker">Built for teams</div>
+      <h2>Everything your team knows, one question away</h2>
+      <p class="lead">Stop digging through shared drives. DocRhino reads every page so your team doesn't have to, and shows its working every time.</p>
+    </div>
+    <div class="features">
+      <div class="feat reveal"><span class="ic"><svg><use href="#i-quote"/></svg></span><h3>Answers with receipts</h3><p>Every claim links to the passage and page it came from. If the answer isn't in your documents, DocRhino says so instead of guessing.</p></div>
+      <div class="feat reveal"><span class="ic"><svg><use href="#i-building"/></svg></span><h3>Private team workspaces</h3><p>Create a workspace per team, client or project. Documents, questions and keys never cross workspace boundaries.</p></div>
+      <div class="feat reveal"><span class="ic"><svg><use href="#i-users"/></svg></span><h3>Roles that make sense</h3><p>Owners, admins, members and viewers. Invite by email with single-use links, and change access in a click.</p></div>
+      <div class="feat reveal"><span class="ic"><svg><use href="#i-layers"/></svg></span><h3>Every format, any length</h3><p>PDF, Word, PowerPoint, Excel, Markdown, CSV, HTML and text. Drop hundreds of files at once; indexing runs in the background.</p></div>
+      <div class="feat reveal"><span class="ic"><svg><use href="#i-target"/></svg></span><h3>Ask one document or all of them</h3><p>Search across the whole library, or narrow a question to the exact contracts or reports you care about.</p></div>
+      <div class="feat reveal"><span class="ic"><svg><use href="#i-activity"/></svg></span><h3>Usage &amp; audit built in</h3><p>See what your team asks, which documents earn their keep, and a full audit trail of who uploaded, deleted or invited whom.</p></div>
+    </div>
+  </section>
+
+  <section class="section container" id="how">
+    <div class="center reveal">
+      <div class="kicker">How it works</div>
+      <h2>From upload to cited answer in seconds</h2>
+      <p class="lead">A retrieval-augmented pipeline that keeps the model honest: it can only answer from passages retrieved inside your workspace.</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal"><span class="n">1</span><h4>Upload</h4><p>Files go straight from the browser to private, per-workspace storage, de-duplicated by content hash.</p></div>
+      <div class="step reveal"><span class="n">2</span><h4>Index</h4><p>A background worker extracts every page, slide and sheet, splits it into passages and embeds them.</p></div>
+      <div class="step reveal"><span class="n">3</span><h4>Retrieve</h4><p>Your question is embedded and matched against this workspace's passages with pgvector HNSW search.</p></div>
+      <div class="step reveal"><span class="n">4</span><h4>Answer</h4><p>The model writes an answer using only those passages, citing each one so you can check it.</p></div>
+    </div>
+  </section>
+
+  <section class="section container" id="security">
+    <div class="split">
+      <div class="reveal">
+        <div class="kicker">Security &amp; isolation</div>
+        <h2>Multi-tenant by design, not by convention</h2>
+        <p class="lead">Tenant isolation is enforced by the database itself, so a bug in application code can't leak one team's documents to another.</p>
+        <div class="roles">
+          <div class="role"><b>Owner</b><p>Billing, delete workspace, everything else</p></div>
+          <div class="role"><b>Admin</b><p>Members, API keys, audit log, settings</p></div>
+          <div class="role"><b>Member</b><p>Upload, re-index and delete documents</p></div>
+          <div class="role"><b>Viewer</b><p>Read documents and ask questions</p></div>
+        </div>
+      </div>
+      <div class="checks reveal">
+        <div class="check"><span class="ic"><svg><use href="#i-shield"/></svg></span><div><b>Postgres row-level security</b><p>Every query runs as a restricted role scoped to one workspace. Rows from other workspaces are invisible, even to vector search.</p></div></div>
+        <div class="check"><span class="ic"><svg><use href="#i-lock"/></svg></span><div><b>Secure sessions</b><p>HttpOnly, SameSite cookies with silent refresh, origin checks on every write, and JWTs verified against the identity provider's keys.</p></div></div>
+        <div class="check"><span class="ic"><svg><use href="#i-key"/></svg></span><div><b>Scoped API keys</b><p>Keys are bound to one workspace and one role, stored only as hashes and revocable instantly.</p></div></div>
+        <div class="check"><span class="ic"><svg><use href="#i-activity"/></svg></span><div><b>Tamper-evident audit trail</b><p>Uploads, deletions, invitations and role changes are logged in the same transaction as the change itself.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container" id="developers">
+    <div class="split">
+      <div class="code reveal">
+        <div class="tabs2"><span class="on">curl</span><span>python</span></div>
+<pre><span class="c"># Ask a workspace a question with an API key</span>
+curl https://docrhino.app/api/v1/workspaces/<span class="p">$WORKSPACE</span>/ask \
+  -H <span class="s">"Authorization: Bearer drk_…"</span> \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"question": "Which vendors renew in Q1?"}'</span>
+
+<span class="c"># {</span>
+<span class="c">#   "text": "Three vendors renew in Q1: … [9c41d2aa#3]",</span>
+<span class="c">#   "citations": ["9c41d2aa#3"],</span>
+<span class="c">#   "sources": [{ "source": "Vendor Renewals 2026 · Sheet 1", … }]</span>
+<span class="c"># }</span></pre>
+      </div>
+      <div class="reveal">
+        <div class="kicker">Developers</div>
+        <h2>Put your documents behind an API</h2>
+        <p class="lead">Everything in the app is available over a versioned REST API with OpenAPI docs. Wire DocRhino into Slack bots, support tools or CI pipelines with a workspace-scoped key.</p>
+        <div style="margin-top:26px;display:flex;gap:12px;flex-wrap:wrap">
+          <a class="btn-primary" href="/signup">Get an API key</a>
+          <a class="btn-ghost" href="/docs" target="_blank" rel="noopener"><svg><use href="#i-api"/></svg>API reference</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="container">
+    <div class="cta reveal">
+      <img class="bg" src="/static/brand/logo-light.svg" alt="">
+      <h2>Give your team a brain that reads everything</h2>
+      <p>Create a workspace, drop in your documents and invite your team. It takes about a minute.</p>
+      <div class="ctas"><a class="btn-primary btn-lg" href="/signup">Start for free</a><a class="btn-ghost btn-lg" href="/login">Sign in</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <a class="logo" href="/" style="font-size:16px"><img src="/static/brand/mark.svg" alt="" style="width:26px;height:26px"><span>DocRhino</span></a>
+    <span>AI document intelligence for teams.</span>
+    <div class="grow"></div>
+    <a href="#security">Security</a><a href="/docs" target="_blank" rel="noopener">API</a><a href="/healthz">Status</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  DR.initTheme($('themeBtn'));
+
+  // Signed-in visitors get a shortcut into the app instead of sign-up buttons
+  fetch('/api/v1/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((me) => {
+    if (!me) return;
+    $('navActions').innerHTML = `<button class="icon-btn" id="themeBtn2" aria-label="Toggle theme"><svg><use href="#i-sun" data-theme-icon/></svg></button>
+      <a class="btn-primary btn-sm" href="/app">Open DocRhino <svg width="14" height="14"><use href="#i-arrow"/></svg></a>`;
+    DR.initTheme($('themeBtn2'));
+    document.querySelectorAll('a[href="/signup"]').forEach((a) => { a.href = '/app'; if (a.textContent.trim().startsWith('Create') || a.textContent.trim().startsWith('Start')) a.innerHTML = 'Open your workspace'; });
+  }).catch(() => {});
+
+  addEventListener('scroll', () => $('nav').classList.toggle('scrolled', scrollY > 8), { passive: true });
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDelay = `${(i % 6) * 60}ms`; io.observe(el); });
+
+  // Product mock: stream a cited answer once it scrolls into view
+  const answer = [
+    'Either party can terminate the MSA <b>for convenience with 90 days\' written notice</b><span class="cite">1</span>.',
+    'For a material breach the notice period drops to <b>30 days</b>, provided the breach isn\'t cured in that time<span class="cite">2</span>. Fees for work already delivered remain payable<span class="cite">1</span>.',
+  ];
+  let started = false;
+  const mio = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting || started) return;
+    started = true; $('mock').classList.add('in');
+    const el = $('mockAnswer');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { el.innerHTML = answer.map((p) => `<p>${p}</p>`).join(''); showSrc(); return; }
+    el.innerHTML = '<div class="m-typing" style="padding:6px 0"><i></i><i></i><i></i></div>';
+    setTimeout(() => {
+      const full = answer.map((p) => `<p>${p}</p>`).join('');
+      const tmp = document.createElement('div'); tmp.innerHTML = full;
+      const text = tmp.textContent; let i = 0;
+      const tick = () => {
+        i = Math.min(text.length, i + 3);
+        el.innerHTML = i >= text.length ? full : `<p>${text.slice(0, i).replace(/[<&]/g, '')}</p>`;
+        if (i < text.length) requestAnimationFrame(tick); else showSrc();
+      };
+      tick();
+    }, 900);
+  }, { threshold: 0.35 });
+  function showSrc() {
+    $('mockSrc').innerHTML = '<span><b>1</b>Master Services Agreement · p. 14</span><span><b>2</b>Master Services Agreement · p. 15</span>';
+    $('mockSrc').style.opacity = 1;
+  }
+  mio.observe($('mock'));
+})();
+</script>
+</body>
+</html>

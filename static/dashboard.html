@@ -3,25 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NeXchat · Dashboard</title>
-<meta name="description" content="Upload any number of documents and ask questions in plain English. Answers come with citations to the exact page.">
-<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<title>Dashboard</title>
+<meta name="description" content="DocRhino: AI document intelligence for teams.">
+<link rel="icon" href="/static/brand/mark.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-<meta name="theme-color" content="#07080f">
+<link rel="manifest" href="/static/site.webmanifest">
+<meta name="theme-color" content="#0f1b3d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/theme.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem('dr.theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');</script>
 <style>
 /* ============================================================
    Chart tokens. Series colours validated (dataviz validator) against the
-   card surface in both themes: indigo + orange pass CVD and normal-vision
-   separation; light-mode orange sits under 3:1, so every value it marks is
-   also printed in the legend, tooltip or table.
+   card surface in both themes: brand violet + orange pass lightness band,
+   CVD and normal-vision separation, and 3:1 contrast in both modes.
    ============================================================ */
-[data-theme="dark"]  { --c-1: #818cf8; --c-2: #e76624; --grid: rgba(255,255,255,.06); --axis: rgba(255,255,255,.14); --card: rgba(255,255,255,.035); --card-solid: #11131c; --ink-2: #9ca1bb; }
-[data-theme="light"] { --c-1: #6366f1; --c-2: #f47230; --grid: #ebecf2; --axis: #d3d5df; --card: #ffffff; --card-solid: #ffffff; --ink-2: #5b6178; }
+[data-theme="dark"]  { --c-1: #b86ef5; --c-2: #e76624; --grid: rgba(255,255,255,.06); --axis: rgba(255,255,255,.14); --card: rgba(255,255,255,.035); --card-solid: #12152a; --ink-2: #9ca1bb; }
+[data-theme="light"] { --c-1: #8e2fc0; --c-2: #ef6a24; --grid: #ece9e2; --axis: #d6d2c8; --card: #ffffff; --card-solid: #ffffff; --ink-2: #5b6178; }
 
 body { overflow: hidden; }
 .main { overflow: hidden; }
@@ -58,11 +59,35 @@ body { overflow: hidden; }
 .g-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .g-31 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Team */
+.team-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.stack { display: flex; }
+.stack .avatar { border: 2px solid var(--card-solid); margin-left: -8px; }
+.stack .avatar:first-child { margin-left: 0; }
+.team-top .t { font-size: 13px; color: var(--text-2); line-height: 1.4; }
+.team-top .t b { color: var(--text); }
+.asker { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+.asker .nm { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asker .val { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.asker .track { grid-column: 2 / -1; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.asker .fill { height: 100%; border-radius: 0 3px 3px 0; background: var(--c-1); width: 0; transition: width .6s var(--ease); }
+
+/* Document status */
+.doc-cell .sub2 { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 11.5px; color: var(--text-3); min-width: 0; }
+.doc-cell .sub2 .avatar { width: 16px; height: 16px; font-size: 7.5px; }
+.prog { width: 90px; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; display: inline-block; vertical-align: middle; }
+.prog i { display: block; height: 100%; background: var(--brand-gradient); transition: width .5s var(--ease); }
+tr.pending td { opacity: .85; }
+tr.failed .nm { color: var(--danger); }
 
 /* Ask hero */
 .hero { position: relative; overflow: hidden; border-radius: 22px; padding: 26px 28px; border: 1px solid var(--border); background: var(--card); }
 .hero::before { content: ''; position: absolute; inset: 0; background: var(--brand-gradient-soft); pointer-events: none; }
-.hero::after { content: ''; position: absolute; width: 380px; height: 380px; right: -120px; top: -200px; border-radius: 50%; background: radial-gradient(closest-side, rgba(168,85,247,.35), transparent); pointer-events: none; }
+.hero::after { content: ''; position: absolute; width: 380px; height: 380px; right: -120px; top: -200px; border-radius: 50%; background: radial-gradient(closest-side, rgba(177,0,205,.32), transparent); pointer-events: none; }
+.hero .rhino { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); width: 230px; opacity: .14; pointer-events: none; z-index: 0; }
+[data-theme="light"] .hero .rhino { opacity: .09; }
 .hero > * { position: relative; z-index: 1; }
 .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
 .eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text-2); padding: 4px 10px 4px 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); }
@@ -71,7 +96,7 @@ body { overflow: hidden; }
 .hero h2 .grad { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero p.lead { margin-top: 6px; color: var(--text-2); font-size: 14px; max-width: 620px; line-height: 1.55; }
 .ask { margin-top: 18px; display: flex; align-items: center; gap: 10px; padding: 7px 7px 7px 16px; border-radius: 16px; background: var(--bg-elev); border: 1px solid var(--border-strong); box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s; }
-.ask:focus-within { border-color: rgba(168,85,247,.55); box-shadow: var(--glow); }
+.ask:focus-within { border-color: rgba(177,0,205,.5); box-shadow: var(--glow); }
 .ask svg.lead-ico { width: 18px; height: 18px; color: var(--text-3); flex-shrink: 0; }
 .ask input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 15px; padding: 8px 0; }
 .ask .btn-primary { padding: 10px 16px; }
@@ -79,13 +104,13 @@ body { overflow: hidden; }
 .chip { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 11px; border-radius: 99px; font-size: 12.5px; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); transition: color .15s, border-color .15s, background .15s; }
 .chip:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip svg { width: 13px; height: 13px; flex-shrink: 0; color: var(--grad-2); }
+.chip svg { width: 13px; height: 13px; flex-shrink: 0; color: var(--accent-ink); }
 
 /* KPI tiles */
 .kpi { display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
 .kpi-top { display: flex; align-items: center; gap: 10px; }
 .kpi-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--brand-gradient-soft); border: 1px solid var(--border); flex-shrink: 0; }
-.kpi-ico svg { width: 17px; height: 17px; color: var(--grad-2); }
+.kpi-ico svg { width: 17px; height: 17px; color: var(--accent-ink); }
 .kpi-label { font-size: 13px; color: var(--text-2); font-weight: 500; }
 .kpi-value { margin-top: 10px; font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
 .kpi-value small { font-size: 14px; font-weight: 500; color: var(--text-3); letter-spacing: 0; margin-left: 4px; }
@@ -94,7 +119,7 @@ body { overflow: hidden; }
 .delta.flat { color: var(--text-3); background: var(--surface-2); }
 .spark { margin: 10px -20px -18px; height: 46px; }
 .spark svg { display: block; width: 100%; height: 100%; }
-.kpi a { color: var(--grad-2); text-decoration: none; font-weight: 600; }
+.kpi a { color: var(--accent-ink); text-decoration: none; font-weight: 600; }
 
 /* Charts */
 .chart { position: relative; width: 100%; }
@@ -179,7 +204,7 @@ body { overflow: hidden; }
 
 /* Enable analytics callout */
 .callout { text-align: left; display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 14px; border: 1px dashed var(--border-strong); background: var(--surface); font-size: 13px; color: var(--text-2); line-height: 1.55; }
-.callout svg { width: 20px; height: 20px; color: var(--grad-2); flex-shrink: 0; margin-top: 1px; }
+.callout svg { width: 20px; height: 20px; color: var(--accent-ink); flex-shrink: 0; margin-top: 1px; }
 .callout code { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--code-bg); color: var(--text); }
 .callout strong { color: var(--text); }
 
@@ -232,80 +257,22 @@ tbody tr:last-child td { border-bottom: 0; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
 /* Responsive */
-@media (max-width: 1200px) { .g-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } .step:nth-child(3)::after { display: none; } }
-@media (max-width: 980px) { .g-31, .g-2 { grid-template-columns: 1fr; } }
+@media (max-width: 1200px) { .g-4, .g-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g-3 > :last-child { grid-column: 1 / -1; } .pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } .step:nth-child(3)::after { display: none; } }
+@media (max-width: 980px) { .g-31, .g-2, .g-3 { grid-template-columns: 1fr; } .hero .rhino { display: none; } }
 @media (max-width: 900px) { .wrap { padding: 18px 16px 40px; } .hide-sm { display: none !important; } }
 @media (max-width: 560px) { .g-4 { grid-template-columns: 1fr; } .pipeline { grid-template-columns: 1fr 1fr; } .step::after { display: none; } .hero { padding: 20px; } .hero h2 { font-size: 20px; } .ask .btn-primary span { display: none; } }
 </style>
 </head>
 <body>
+<script src="/static/js/docrhino.js"></script>
+<div class="boot-veil" id="bootVeil"><img src="/static/brand/mark.svg" alt=""></div>
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="grid-overlay" aria-hidden="true"></div>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
-    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
-    <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
-    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
-    <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
-    <symbol id="i-pages" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="13" height="16" rx="2"/><path d="M16 22H5a2 2 0 0 1-2-2V7"/></symbol>
-    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></symbol>
-    <symbol id="i-msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z"/><path d="M8 10h8M8 14h5"/></symbol>
-    <symbol id="i-api" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></symbol>
-    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
-    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
-    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></symbol>
-    <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></symbol>
-    <symbol id="i-retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/></symbol>
-    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
-    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></symbol>
-    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
-    <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.7-4 3-9 3s-9-1.3-9-3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
-    <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></symbol>
-  </defs>
-</svg>
 
 <div class="app">
   <!-- ======================= Sidebar ======================= -->
-  <aside class="sidebar" id="sidebar" aria-label="Sidebar">
-    <div class="brand">
-      <div class="brand-mark"><svg style="color:#fff"><use href="#i-spark"/></svg></div>
-      <div>
-        <div class="brand-name">Ne<span class="brand-x">X</span>chat</div>
-        <div class="brand-tag">RAG knowledge assistant</div>
-      </div>
-    </div>
-
-    <a class="btn-primary" href="/chat" style="text-decoration:none"><svg width="16" height="16"><use href="#i-chat"/></svg>Ask your documents</a>
-
-    <nav>
-      <div class="nav-label">Workspace</div>
-      <a class="nav-item active" href="/" aria-current="page"><svg><use href="#i-grid"/></svg>Dashboard</a>
-      <a class="nav-item" href="/chat"><svg><use href="#i-chat"/></svg>Chat</a>
-      <a class="nav-item" href="#documents" data-close><svg><use href="#i-book"/></svg>Documents<span class="count" id="navDocCount">0</span></a>
-      <button class="nav-item" id="sideUploadBtn"><svg><use href="#i-upload"/></svg>Upload documents</button>
-    </nav>
-    <nav>
-      <div class="nav-label">Developers</div>
-      <a class="nav-item" href="/docs" target="_blank" rel="noopener"><svg><use href="#i-api"/></svg>API reference</a>
-      <a class="nav-item" href="#pipeline" data-close><svg><use href="#i-layers"/></svg>How it works</a>
-    </nav>
-
-    <div style="flex:1"></div>
-
-    <div class="stack-card" aria-live="polite">
-      <div class="status-pill"><span class="status-dot" id="statusDot"></span><span id="statusText">Checking system…</span></div>
-      <div class="stack-row"><span>Chat model</span><span id="cfgChat">—</span></div>
-      <div class="stack-row"><span>Embeddings</span><span id="cfgEmbed">—</span></div>
-      <div class="stack-row"><span>Vector store</span><span>pgvector · HNSW</span></div>
-      <div class="stack-row"><span>Retrieval</span><span id="cfgTopK">top-6 cosine</span></div>
-    </div>
-  </aside>
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
 
   <!-- ======================= Main ======================= -->
   <main class="main">
@@ -316,8 +283,8 @@ tbody tr:last-child td { border-bottom: 0; }
       <div class="spacer"></div>
       <span class="updated hide-sm" id="updated"></span>
       <button class="icon-btn" id="refreshBtn" aria-label="Refresh" title="Refresh"><svg><use href="#i-retry"/></svg></button>
-      <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Toggle theme"><svg><use href="#i-sun" id="themeIcon"/></svg></button>
-      <a class="btn-primary btn-sm hide-sm" href="/chat" style="text-decoration:none"><svg width="15" height="15"><use href="#i-chat"/></svg>Open chat</a>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Toggle theme"><svg><use href="#i-sun" data-theme-icon/></svg></button>
+      <a class="btn-primary btn-sm hide-sm" href="/app/chat" style="text-decoration:none"><svg width="15" height="15"><use href="#i-chat"/></svg>Open chat</a>
     </header>
 
     <div class="page" id="page">
@@ -325,11 +292,12 @@ tbody tr:last-child td { border-bottom: 0; }
 
         <!-- Ask hero -->
         <section class="hero rise" aria-labelledby="heroTitle">
+          <img class="rhino" src="/static/brand/logo-light.svg" alt="" aria-hidden="true">
           <div class="hero-top">
             <div>
               <span class="eyebrow"><i></i><span id="greeting">Welcome back</span></span>
               <h2 id="heroTitle">Stop reading. <span class="grad">Start asking.</span></h2>
-              <p class="lead" id="heroLead">Upload any number of documents, however long, and ask questions in plain English. Every answer cites the exact page it came from.</p>
+              <p class="lead" id="heroLead">Upload your team's documents, however long, and ask questions in plain English. Every answer cites the exact page it came from.</p>
             </div>
           </div>
           <form class="ask" id="askForm">
@@ -389,8 +357,8 @@ tbody tr:last-child td { border-bottom: 0; }
           </div>
         </section>
 
-        <!-- Cited + recent -->
-        <section class="grid g-2">
+        <!-- Cited + team + recent -->
+        <section class="grid g-3">
           <div class="card data">
             <div class="card-head">
               <div><h3>Most cited documents</h3><div class="sub">How often each document backed an answer</div></div>
@@ -399,8 +367,15 @@ tbody tr:last-child td { border-bottom: 0; }
           </div>
           <div class="card data">
             <div class="card-head">
-              <div><h3>Recent questions</h3><div class="sub">Click one to ask it again</div></div>
-              <a class="act" href="/chat">Open chat <svg width="13" height="13"><use href="#i-arrow"/></svg></a>
+              <div><h3>Team activity</h3><div class="sub">Who's asking, in the selected range</div></div>
+              <a class="act" href="/app/settings#members">Manage <svg width="13" height="13"><use href="#i-arrow"/></svg></a>
+            </div>
+            <div id="team"></div>
+          </div>
+          <div class="card data">
+            <div class="card-head">
+              <div><h3>Recent questions</h3><div class="sub">Across your whole team · click to ask again</div></div>
+              <a class="act" href="/app/chat">Open chat <svg width="13" height="13"><use href="#i-arrow"/></svg></a>
             </div>
             <div id="recent"></div>
           </div>
@@ -412,7 +387,7 @@ tbody tr:last-child td { border-bottom: 0; }
             <div><h3 id="docsTitle">Documents</h3><div class="sub" id="docsSub">Everything you can ask about, all time</div></div>
             <div class="table-tools">
               <label class="search"><svg><use href="#i-search"/></svg><input id="docSearch" type="search" placeholder="Search documents…" aria-label="Search documents"></label>
-              <button class="btn-primary btn-sm" id="uploadBtn"><svg width="15" height="15"><use href="#i-upload"/></svg>Upload</button>
+              <button class="btn-primary btn-sm" id="uploadBtn" data-perm="documents:write"><svg width="15" height="15"><use href="#i-upload"/></svg>Upload</button>
             </div>
           </div>
           <div class="tray" id="tray" aria-live="polite"></div>
@@ -421,7 +396,7 @@ tbody tr:last-child td { border-bottom: 0; }
 
         <!-- Pipeline -->
         <section class="card" id="pipeline" aria-labelledby="pipeTitle" style="scroll-margin-top:16px">
-          <div class="card-head"><div><h3 id="pipeTitle">How NeXchat answers</h3><div class="sub">What happens between dropping a file and getting a cited answer</div></div></div>
+          <div class="card-head"><div><h3 id="pipeTitle">How DocRhino answers</h3><div class="sub">What happens between dropping a file and getting a cited answer, all inside this workspace</div></div></div>
           <div class="pipeline" id="pipeSteps"></div>
         </section>
       </div>
@@ -444,42 +419,30 @@ tbody tr:last-child td { border-bottom: 0; }
   </div>
 </div>
 
-<script src="/static/nexchat.js"></script>
 <script>
-(() => {
-  const { API, esc, icon, TYPES, typeOf, typeClass, toast } = Nex;
-  const $ = (id) => document.getElementById(id);
+(async () => {
+  const { $, esc, icon, avatar, TYPES, typeOf, typeClass, toast, api, wsPath, can, fmt, plural, ago } = DR;
   const DAY = 86400000;
-
   const S = { stats: null, cfg: null, range: 30, sort: { key: 'created', dir: 'desc' }, filter: '' };
+  const { me, ws } = await DR.boot({ active: location.hash === '#documents' ? 'documents' : 'dashboard' });
 
   /* ---------------- Formatting ---------------- */
-  const nf = new Intl.NumberFormat();
-  const fmt = (n) => (n == null ? '—' : n >= 10000 ? new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n) : nf.format(Math.round(n)));
   const fmtMs = (ms) => (ms == null ? '—' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
   const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth() + 1}-${x.getDate()}`; };
   const fmtDay = (d, long) => new Date(d).toLocaleDateString(undefined, long ? { weekday: 'short', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric' });
-  function ago(iso) {
-    const s = (Date.now() - new Date(iso)) / 1000;
-    if (s < 60) return 'just now';
-    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-    if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
-    return fmtDay(iso);
-  }
-  const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
   const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]; };
   const pages = (d) => (d.location_kind === 'page' || d.location_kind === 'slide' ? d.locations || 0 : 0);
+  const chatLink = (q, doc) => `/app/chat?q=${encodeURIComponent(q)}${doc ? `&doc=${encodeURIComponent(doc)}` : ''}`;
 
   /* ---------------- Derived data for the selected range ---------------- */
   function derive() {
-    const docs = (S.stats?.documents || []).map((d) => ({ ...d, t: new Date(d.created_at) }));
+    const all = (S.stats?.documents || []).map((d) => ({ ...d, t: new Date(d.created_at) }));
+    const docs = all.filter((d) => d.status === 'ready');       // charts count what's searchable
     const today = dayStart(Date.now());
     const start = new Date(today.getTime() - (S.range - 1) * DAY);
     const days = Array.from({ length: S.range }, (_, i) => new Date(start.getTime() + i * DAY));
-    // cumulative library per day (end of day)
     const sorted = [...docs].sort((a, b) => a.t - b.t);
     const cum = days.map((d) => {
       const end = d.getTime() + DAY;
@@ -489,26 +452,21 @@ tbody tr:last-child td { border-bottom: 0; }
     });
     const added = docs.filter((d) => d.t >= start);
 
-    const q = S.stats?.questions;
-    let activity = null;
-    if (q) {
-      const rows = q.activity.map(([t, ok, ms, sim, cited]) => ({ t: new Date(t), ok: !!ok, ms, sim, cited }))
-        .filter((r) => r.t >= start);
-      const byDay = new Map(days.map((d) => [dayKey(d), { d, ok: 0, miss: 0 }]));
-      rows.forEach((r) => { const b = byDay.get(dayKey(r.t)); if (b) b[r.ok ? 'ok' : 'miss']++; });
-      const citedCount = new Map();
-      rows.forEach((r) => (r.cited || []).forEach((n) => citedCount.set(n, (citedCount.get(n) || 0) + 1)));
-      const lat = rows.map((r) => r.ms).filter((x) => x != null);
-      const sims = rows.map((r) => r.sim).filter((x) => x != null);
-      activity = {
-        rows, daily: [...byDay.values()],
-        total: rows.length, answered: rows.filter((r) => r.ok).length,
-        p50: median(lat), p95: pct(lat, 0.95),
-        sim: sims.length ? sims.reduce((a, b) => a + b, 0) / sims.length : null,
-        cited: [...citedCount.entries()].sort((a, b) => b[1] - a[1]),
-      };
-    }
-    return { docs, days, cum, added, activity, start };
+    const rows = (S.stats?.questions?.activity || []).map(([t, ok, ms, sim, cited, asker]) => ({ t: new Date(t), ok: !!ok, ms, sim, cited, asker }))
+      .filter((r) => r.t >= start);
+    const byDay = new Map(days.map((d) => [dayKey(d), { d, ok: 0, miss: 0 }]));
+    rows.forEach((r) => { const b = byDay.get(dayKey(r.t)); if (b) b[r.ok ? 'ok' : 'miss']++; });
+    const count = (key) => { const m = new Map(); rows.forEach((r) => [].concat(r[key] || []).forEach((n) => m.set(n, (m.get(n) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+    const lat = rows.map((r) => r.ms).filter((x) => x != null);
+    const sims = rows.map((r) => r.sim).filter((x) => x != null);
+    const activity = {
+      rows, daily: [...byDay.values()],
+      total: rows.length, answered: rows.filter((r) => r.ok).length,
+      p50: median(lat), p95: pct(lat, 0.95),
+      sim: sims.length ? sims.reduce((a, b) => a + b, 0) / sims.length : null,
+      cited: count('cited'), askers: count('asker'),
+    };
+    return { all, docs, days, cum, added, activity, start };
   }
 
   /* ---------------- Tooltip ---------------- */
@@ -645,36 +603,32 @@ tbody tr:last-child td { border-bottom: 0; }
     const addedChunks = D.added.reduce((a, d) => a + d.chunks, 0);
     const delta = (n, w) => (n ? `<span class="delta">+${fmt(n)}</span><span>${w} in ${S.range} days</span>` : `<span class="delta flat">0</span><span>${w} in ${S.range} days</span>`);
     const tiles = [
-      { ico: 'i-doc', label: 'Documents', value: fmt(docs.length), meta: delta(D.added.length, 'new'), spark: D.cum.map((c) => c.docs) },
-      { ico: 'i-pages', label: 'Pages & slides indexed', value: fmt(totalPages), meta: `<span>≈ ${fmt(words)} words you don't have to read</span>`, spark: D.cum.map((c) => c.pages) },
-      { ico: 'i-layers', label: 'Searchable passages', value: fmt(chunks), meta: delta(addedChunks, 'added'), spark: D.cum.map((c) => c.chunks) },
-      A
-        ? { ico: 'i-msg', label: 'Questions answered', value: `${fmt(A.answered)}<small>/ ${fmt(A.total)}</small>`, meta: A.total ? `<span>${Math.round((100 * A.answered) / A.total)}% answered from your docs · median ${fmtMs(A.p50)}</span>` : `<span>No questions in the last ${S.range} days yet</span>`, spark: A.daily.map((d) => d.ok + d.miss) }
-        : { ico: 'i-msg', label: 'Questions answered', value: '—', meta: `<span>Activity tracking is off · <a href="#activityHelp">turn it on</a></span>`, spark: null },
+      { ico: 'doc', label: 'Documents', value: fmt(docs.length), meta: delta(D.added.length, 'new'), spark: D.cum.map((c) => c.docs) },
+      { ico: 'pages', label: 'Pages & slides indexed', value: fmt(totalPages), meta: `<span>≈ ${fmt(words)} words nobody has to read</span>`, spark: D.cum.map((c) => c.pages) },
+      { ico: 'layers', label: 'Searchable passages', value: fmt(chunks), meta: delta(addedChunks, 'added'), spark: D.cum.map((c) => c.chunks) },
+      { ico: 'msg', label: 'Questions answered', value: `${fmt(A.answered)}<small>/ ${fmt(A.total)}</small>`,
+        meta: A.total ? `<span>${Math.round((100 * A.answered) / A.total)}% answered from your docs · median ${fmtMs(A.p50)}</span>` : `<span>No questions in the last ${S.range} days yet</span>`,
+        spark: A.daily.map((d) => d.ok + d.miss) },
     ];
     $('kpis').innerHTML = tiles.map((t, i) => `
       <div class="card data kpi${firstPaint ? ' rise' : ''}" style="animation-delay:${i * 50}ms">
         <div class="kpi-top"><span class="kpi-ico">${icon(t.ico, 17)}</span><span class="kpi-label">${t.label}</span></div>
         <div class="kpi-value">${t.value}</div>
         <div class="kpi-meta">${t.meta}</div>
-        <div class="spark">${t.spark ? sparkline(t.spark) : ''}</div>
+        <div class="spark">${sparkline(t.spark)}</div>
       </div>`).join('');
   }
 
-  const activityHelp = `<div class="callout" id="activityHelp">${icon('i-info', 20)}<div><strong>Turn on question analytics.</strong> Run <code>sql/add_query_log.sql</code> once in the Supabase SQL editor, then restart the server. From then on every question is logged, and these charts fill in.</div></div>`;
-
   function renderActivity(D) {
     const A = D.activity;
-    $('qLegend').innerHTML = A ? `<span><i style="background:var(--c-1)"></i>Answered <b>${fmt(A.answered)}</b></span><span><i style="background:var(--c-2)"></i>Not in documents <b>${fmt(A.total - A.answered)}</b></span>` : '';
+    $('qLegend').innerHTML = `<span><i style="background:var(--c-1)"></i>Answered <b>${fmt(A.answered)}</b></span><span><i style="background:var(--c-2)"></i>Not in documents <b>${fmt(A.total - A.answered)}</b></span>`;
     const qc = $('qChart');
-    if (!A) qc.innerHTML = `<div class="chart-empty" style="display:block;padding-top:24px">${activityHelp}</div>`;
-    else if (!A.total) qc.innerHTML = emptyChart('No questions yet', `<div>Ask something above. Each question shows up here.</div>`);
+    if (!A.total) qc.innerHTML = emptyChart('No questions yet', '<div>Ask something above. Every question your team asks shows up here.</div>');
     else renderColumns(qc, A.daily);
 
-    // Quality
     const qEl = $('quality');
-    if (!A || !A.total) {
-      qEl.innerHTML = emptyChart(A ? 'Nothing to score yet' : 'Needs question analytics', `<div>${A ? 'Answer rate, response time and retrieval match appear after the first questions.' : 'See the note on the left.'}</div>`);
+    if (!A.total) {
+      qEl.innerHTML = emptyChart('Nothing to score yet', '<div>Answer rate, response time and retrieval match appear after the first questions.</div>');
     } else {
       const rate = A.answered / A.total;
       qEl.innerHTML = `<div class="quality">
@@ -694,30 +648,35 @@ tbody tr:last-child td { border-bottom: 0; }
 
     // Most cited
     const cEl = $('cited');
-    if (!A) cEl.innerHTML = emptyChart('Needs question analytics', '<div>Turn it on to see which documents back the most answers.</div>');
-    else if (!A.cited.length) cEl.innerHTML = emptyChart('No citations yet', '<div>Documents appear here once answers start citing them.</div>');
+    if (!A.cited.length) cEl.innerHTML = emptyChart('No citations yet', '<div>Documents appear here once answers start citing them.</div>');
     else {
-      const top = A.cited.slice(0, 7), max = top[0][1];
-      cEl.innerHTML = `<div class="meters">${top.map(([name, n]) => {
-        const ext = Nex.extOf(name);
-        return `<div class="meter-row" title="${esc(name)}">
-          <div class="nm"><span class="sw ftype ${typeClass(ext)}" style="border-radius:3px;width:10px;height:10px;flex-shrink:0"></span><span>${esc(name)}</span></div>
+      const top = A.cited.slice(0, 6), max = top[0][1];
+      cEl.innerHTML = `<div class="meters">${top.map(([name, n]) => `<div class="meter-row" title="${esc(name)}">
+          <div class="nm"><span class="sw ftype ${typeClass(DR.extOf(name))}" style="border-radius:3px;width:10px;height:10px;flex-shrink:0"></span><span>${esc(name)}</span></div>
           <div class="val">${fmt(n)}<small>${n === 1 ? 'answer' : 'answers'}</small></div>
-          <div class="track"><div class="fill" data-w="${(100 * n) / max}"></div></div></div>`;
-      }).join('')}</div>`;
+          <div class="track"><div class="fill" data-w="${(100 * n) / max}"></div></div></div>`).join('')}</div>`;
       requestAnimationFrame(() => cEl.querySelectorAll('.fill').forEach((f) => { f.style.width = `${f.dataset.w}%`; }));
     }
+
+    // Team
+    const tEl = $('team');
+    const members = S.stats.members || 1;
+    const top = A.askers.slice(0, 5), max = top[0]?.[1] || 1;
+    tEl.innerHTML = `<div class="team-top"><div class="stack">${top.slice(0, 4).map(([n]) => avatar(n, '', n)).join('') || avatar(me.user.full_name || me.user.email, '', me.user.id)}</div>
+        <div class="t"><b>${plural(members, 'member')}</b> in ${esc(ws.name)}<br>${A.askers.length ? `${A.askers.length === 1 ? '1 person' : `${fmt(A.askers.length)} people`} asked questions in ${S.range} days` : 'Nobody has asked anything in this range'}</div></div>
+      ${top.length ? `<div class="meters">${top.map(([n, c]) => `<div class="asker">${avatar(n, 'sm', n)}<span class="nm">${esc(n)}</span><span class="val">${fmt(c)}</span><div class="track"><div class="fill" data-w="${(100 * c) / max}"></div></div></div>`).join('')}</div>`
+        : `<div class="chart-empty" style="min-height:110px"><div>${can('members:manage') ? '<a class="link-btn" href="/app/settings#members">Invite your team</a> so everyone can ask.' : 'Questions from your teammates will show up here.'}</div></div>`}`;
+    requestAnimationFrame(() => tEl.querySelectorAll('.fill').forEach((f) => { f.style.width = `${f.dataset.w}%`; }));
 
     // Recent
     const rEl = $('recent');
     const recent = (S.stats?.questions?.recent || []).slice(0, 6);
-    if (!A) rEl.innerHTML = emptyChart('Needs question analytics', '<div>Recent questions are listed here once logging is on.</div>');
-    else if (!recent.length) rEl.innerHTML = emptyChart('No questions yet', '<div>Ask your first question from the box at the top.</div>');
+    if (!recent.length) rEl.innerHTML = emptyChart('No questions yet', '<div>Ask your first question from the box at the top.</div>');
     else rEl.innerHTML = `<div class="recent">${recent.map((r) => `
-      <a class="rq" href="/chat?q=${encodeURIComponent(r.question)}">
-        <span class="st ${r.answered ? 'ok' : 'miss'}" title="${r.answered ? 'Answered' : 'Not in documents'}">${icon(r.answered ? 'i-check' : 'i-minus', 14)}</span>
+      <a class="rq" href="${chatLink(r.question)}">
+        <span class="st ${r.answered ? 'ok' : 'miss'}" title="${r.answered ? 'Answered' : 'Not in documents'}">${icon(r.answered ? 'check' : 'minus', 14)}</span>
         <div class="body"><div class="q">${esc(r.question)}</div>
-          <div class="m">${r.answered ? 'Answered' : 'Not in documents'} · ${ago(r.created_at)}${r.latency_ms != null ? ` · ${fmtMs(r.latency_ms)}` : ''}${(r.cited_docs || []).length ? ` · ${esc(r.cited_docs.join(', '))}` : ''}</div></div>
+          <div class="m">${esc(r.asker || 'Someone')} · ${ago(r.created_at)}${r.latency_ms != null ? ` · ${fmtMs(r.latency_ms)}` : ''}${(r.cited_docs || []).length ? ` · ${esc(r.cited_docs.join(', '))}` : ''}</div></div>
       </a>`).join('')}</div>`;
   }
 
@@ -759,38 +718,53 @@ tbody tr:last-child td { border-bottom: 0; }
     { key: 'words', label: 'Words', num: true, get: (d) => d.words },
     { key: 'created', label: 'Added', num: true, get: (d) => d.t.getTime() },
   ];
+  const STAGE = { queued: 'Queued', starting: 'Starting', downloading: 'Preparing', extracting: 'Reading text', embedding: 'Embedding', waiting: 'Retrying soon' };
+  function statusCell(d) {
+    if (d.status === 'ready') return '';
+    if (d.status === 'failed') return `<span class="badge err" title="${esc(d.error || '')}"><i></i>Failed</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.error || '')}</span>`;
+    return `<span class="badge busy"><span class="mini-spin" style="width:9px;height:9px"></span>${esc(STAGE[d.stage] || 'Processing')}</span><span class="prog"><i style="width:${Math.round(d.progress * 100)}%"></i></span>`;
+  }
+
   function renderDocs(D) {
-    $('navDocCount').textContent = D.docs.length;
+    $('navDocCount') && ($('navDocCount').textContent = D.all.length);
     const body = $('docsBody');
     const totalWords = D.docs.reduce((a, d) => a + d.words, 0);
-    $('docsSub').textContent = D.docs.length ? `${plural(D.docs.length, 'document')} · ${fmt(totalWords)} words · all time` : 'Everything you can ask about';
-    if (!D.docs.length) {
-      body.innerHTML = `<button class="dropzone" type="button" id="emptyDrop">
-        <span class="dz-icon">${icon('i-upload', 21)}</span>
-        <span><span class="dz-title">Drop your first documents here, or <u>browse</u></span>
-        <span class="dz-sub" style="display:block">Contracts, reports, manuals, decks, spreadsheets: as many as you like, up to ${S.cfg?.max_upload_mb || 50} MB each. Long is fine; that's the point.</span></span></button>`;
-      $('emptyDrop').addEventListener('click', () => $('fileInput').click());
+    $('docsSub').textContent = D.all.length ? `${plural(D.docs.length, 'document')} ready · ${fmt(totalWords)} words · shared with everyone in ${ws.name}` : 'Everything your team can ask about';
+    if (!D.all.length) {
+      body.innerHTML = can('documents:write')
+        ? `<button class="dropzone" type="button" id="emptyDrop">
+          <span class="dz-icon">${icon('upload', 21)}</span>
+          <span><span class="dz-title">Drop your team's first documents here, or <u>browse</u></span>
+          <span class="dz-sub" style="display:block">Contracts, handbooks, reports, decks, spreadsheets: as many as you like, up to ${S.cfg?.max_upload_mb || 50} MB each. Everyone in ${esc(ws.name)} can ask about them.</span></span></button>`
+        : `<div class="table-empty">No documents yet. Ask a workspace member or admin to upload some; you'll be able to ask about them right away.</div>`;
+      $('emptyDrop')?.addEventListener('click', () => $('fileInput').click());
       return;
     }
     const f = S.filter.toLowerCase();
     const col = COLS.find((c) => c.key === S.sort.key);
-    const rows = D.docs.filter((d) => !f || d.name.toLowerCase().includes(f) || d.ext.includes(f))
+    const rows = D.all.filter((d) => !f || d.name.toLowerCase().includes(f) || d.ext.includes(f) || (d.uploaded_by?.name || '').toLowerCase().includes(f))
       .sort((a, b) => { const x = col.get(a), y = col.get(b); return (x < y ? -1 : x > y ? 1 : 0) * (S.sort.dir === 'asc' ? 1 : -1); });
-    const maxChunks = Math.max(1, ...D.docs.map((d) => d.chunks));
+    const maxChunks = Math.max(1, ...D.all.map((d) => d.chunks));
+    const write = can('documents:write');
     body.innerHTML = `<div class="table-wrap"><table>
       <thead><tr>${COLS.map((c) => `<th class="${c.num ? 'num' : ''}" aria-sort="${S.sort.key === c.key ? (S.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button data-k="${c.key}" ${S.sort.key === c.key ? `data-dir="${S.sort.dir}"` : ''}>${c.label}</button></th>`).join('')}<th><span class="hide-sm">Actions</span></th></tr></thead>
       <tbody>${rows.length ? rows.map((d) => {
-        const pg = pages(d);
+        const pg = pages(d), ready = d.status === 'ready';
         const kind = d.location_kind === 'sheet' ? plural(d.locations || 0, 'sheet') : pg ? '' : '—';
-        return `<tr>
-          <td><div class="doc-cell"><span class="ftype ${typeClass(d.ext)}">${esc(d.ext.slice(0, 4))}</span><div style="min-width:0"><div class="nm" title="${esc(d.name)}">${esc(d.name)}</div><div class="id">${esc(d.doc_id)}</div></div></div></td>
-          <td class="num">${pg ? `${fmt(pg)}${d.location_kind === 'slide' ? ' <span style="color:var(--text-3)">slides</span>' : ''}` : kind}</td>
-          <td class="num"><div class="size-cell"><span class="mini hide-sm"><i style="width:${(100 * d.chunks) / maxChunks}%"></i></span>${fmt(d.chunks)}</div></td>
-          <td class="num">${fmt(d.words)}</td>
+        const who = d.uploaded_by ? (d.uploaded_by.name || d.uploaded_by.email) : 'API';
+        return `<tr class="${ready ? '' : d.status === 'failed' ? 'failed' : 'pending'}">
+          <td><div class="doc-cell"><span class="ftype ${typeClass(d.ext)}">${esc((d.ext || 'file').slice(0, 4))}</span><div style="min-width:0">
+            <div class="nm" title="${esc(d.name)}">${esc(d.name)}</div>
+            <div class="sub2">${ready ? `${avatar(who, 'sm', d.uploaded_by?.id || who)}<span>${esc(who)} · ${DR.fmtSize(d.size_bytes)}</span>` : statusCell(d)}</div></div></div></td>
+          <td class="num">${ready ? (pg ? `${fmt(pg)}${d.location_kind === 'slide' ? ' <span style="color:var(--text-3)">slides</span>' : ''}` : kind) : '—'}</td>
+          <td class="num"><div class="size-cell"><span class="mini hide-sm"><i style="width:${(100 * d.chunks) / maxChunks}%"></i></span>${ready ? fmt(d.chunks) : '—'}</div></td>
+          <td class="num">${ready ? fmt(d.words) : '—'}</td>
           <td class="num" title="${esc(new Date(d.created_at).toLocaleString())}">${ago(d.created_at)}</td>
           <td><div class="row-acts">
-            <a href="/chat?q=${encodeURIComponent(`Summarize ${d.name}`)}" title="Ask about this document">${icon('i-chat', 14)}<span class="hide-sm">Ask</span></a>
-            <button data-del="${esc(d.doc_id)}" aria-label="Delete ${esc(d.name)}">${icon('i-trash', 14)}<span class="lbl hide-sm">Delete</span></button>
+            ${ready ? `<a href="${chatLink(`Summarize ${d.name}`, d.id)}" title="Ask about this document">${icon('chat', 14)}<span class="hide-sm">Ask</span></a>` : ''}
+            <a href="${wsPath(`/documents/${d.id}/download`)}" title="Download original" aria-label="Download ${esc(d.name)}">${icon('download', 14)}</a>
+            ${write && d.status === 'failed' ? `<button data-retry="${esc(d.id)}" title="Try indexing again" style="color:var(--text-2)">${icon('retry', 14)}<span class="hide-sm">Retry</span></button>` : ''}
+            ${write ? `<button data-del="${esc(d.id)}" data-name="${esc(d.name)}" aria-label="Delete ${esc(d.name)}">${icon('trash', 14)}<span class="lbl hide-sm">Delete</span></button>` : ''}
           </div></td></tr>`;
       }).join('') : `<tr><td colspan="6" class="table-empty">No documents match “${esc(S.filter)}”.</td></tr>`}</tbody></table></div>`;
     body.querySelectorAll('th button').forEach((b) => b.addEventListener('click', () => {
@@ -799,6 +773,10 @@ tbody tr:last-child td { border-bottom: 0; }
       renderDocs(derive());
     }));
     body.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => deleteDoc(b)));
+    body.querySelectorAll('[data-retry]').forEach((b) => b.addEventListener('click', async () => {
+      try { await api(wsPath(`/documents/${b.dataset.retry}/retry`), { method: 'POST' }); toast('Indexing again…', 'info'); load(); }
+      catch (e) { toast(e.message, 'error'); }
+    }));
   }
 
   async function deleteDoc(btn) {
@@ -811,9 +789,8 @@ tbody tr:last-child td { border-bottom: 0; }
     }
     btn.disabled = true;
     try {
-      const res = await fetch(`${API}/library/${encodeURIComponent(btn.dataset.del)}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Delete failed');
-      toast('Document removed from your knowledge base', 'success');
+      await api(wsPath(`/documents/${btn.dataset.del}`), { method: 'DELETE' });
+      toast(`${btn.dataset.name} removed for everyone in ${ws.name}`, 'success');
       load();
     } catch (e) { btn.disabled = false; toast(e.message, 'error'); }
   }
@@ -821,31 +798,31 @@ tbody tr:last-child td { border-bottom: 0; }
   /* ---------------- Hero ---------------- */
   function renderHero(D) {
     const h = new Date().getHours();
-    $('greeting').textContent = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const first = (me.user.full_name || '').split(' ')[0];
+    $('greeting').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}${first ? `, ${first}` : ''}`;
     const n = D.docs.length;
     if (n) {
       const pg = D.docs.reduce((a, d) => a + pages(d), 0);
-      $('heroLead').textContent = `${plural(n, 'document')}${pg ? ` and ${plural(pg, 'page')}` : ''} ready to answer questions. Ask in plain English; every answer cites the exact page it came from.`;
+      $('heroLead').textContent = `${plural(n, 'document')}${pg ? ` and ${plural(pg, 'page')}` : ''} in ${ws.name}, ready to answer questions. Ask in plain English; every answer cites the exact page it came from.`;
       $('askInput').placeholder = `Ask anything across ${plural(n, 'document')}…`;
     }
     const latest = D.docs.slice(0, 3);
-    const chips = latest.length
-      ? [...latest.map((d) => `Summarize ${d.name}`), latest[0] && `What are the key dates and deadlines in ${latest[0].name}?`].filter(Boolean)
-      : [];
-    $('chips').innerHTML = chips.map((q) => `<a class="chip" href="/chat?q=${encodeURIComponent(q)}">${icon('i-spark', 13)}<span>${esc(q)}</span></a>`).join('')
-      + (n ? '' : `<button class="chip" type="button" id="heroUpload">${icon('i-upload', 13)}<span>Upload your first document</span></button>`);
+    const chips = latest.length ? [...latest.map((d) => [`Summarize ${d.name}`, d.id]), [`What are the key dates and deadlines in ${latest[0].name}?`, latest[0].id]] : [];
+    $('chips').innerHTML = chips.map(([q, id]) => `<a class="chip" href="${chatLink(q, id)}">${icon('spark', 13)}<span>${esc(q)}</span></a>`).join('')
+      + (n || !can('documents:write') ? '' : `<button class="chip" type="button" id="heroUpload">${icon('upload', 13)}<span>Upload your first document</span></button>`)
+      + (can('members:manage') && (S.stats.members || 1) < 2 ? `<a class="chip" href="/app/settings#members">${icon('userplus', 13)}<span>Invite your team</span></a>` : '');
     $('heroUpload')?.addEventListener('click', () => $('fileInput').click());
   }
 
   function renderPipeline() {
     const c = S.cfg || {};
     const steps = [
-      ['Upload', 'Drop PDFs, Word, slides, sheets or text. Files go straight to private storage.'],
-      ['Extract', 'Text is read page by page, slide by slide and sheet by sheet.'],
-      ['Chunk', 'Split into ~300-word passages that remember their page.'],
+      ['Upload', 'Files go straight from your browser to a private storage folder for this workspace.'],
+      ['Queue', 'A background worker claims the job (<code>FOR UPDATE SKIP LOCKED</code>) and reads every page, slide and sheet.'],
+      ['Chunk', 'Text is split into ~300-word passages that remember their page.'],
       ['Embed', `Each passage becomes a vector with <code>${esc(c.embedding_model || 'embeddings')}</code>${c.embedding_dimensions ? ` (${c.embedding_dimensions}-d)` : ''}.`],
-      ['Retrieve', `Your question finds the top ${c.top_k || 6} passages in <code>pgvector</code> (HNSW, cosine).`],
-      ['Answer', `<code>${esc(c.chat_model || 'the chat model')}</code> answers only from those passages, citing each one.`],
+      ['Retrieve', `Your question finds the top ${c.top_k || 6} passages in <code>pgvector</code>, fenced to this workspace by row-level security.`],
+      ['Answer', `<code>${esc(c.chat_model || 'the chat model')}</code> answers only from those passages and cites each one.`],
     ];
     $('pipeSteps').innerHTML = steps.map(([h, p], i) => `<div class="step"><span class="n">${i + 1}</span><h4>${h}</h4><p>${p}</p></div>`).join('');
   }
@@ -853,24 +830,25 @@ tbody tr:last-child td { border-bottom: 0; }
   /* ---------------- Render all ---------------- */
   function render() {
     const D = derive();
-    $('rangeNote').textContent = `Library and question activity over the last ${S.range} days`;
+    $('rangeNote').textContent = `Library and team activity in ${ws.name} over the last ${S.range} days`;
     renderHero(D); renderKpis(D); firstPaint = false; renderActivity(D); renderGrowth(D); renderTypes(D); renderDocs(D);
     $('updated').textContent = `Updated ${new Date(S.stats.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   }
 
   /* ---------------- Data ---------------- */
-  let loading = false;
+  let loading = false, pollTimer = null;
   async function load() {
     if (loading) return;
     loading = true;
     $('wrap').classList.add('loading'); $('refreshBtn').classList.add('spin');
     try {
-      const res = await fetch(`${API}/stats`);
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `Server error ${res.status}`);
-      S.stats = await res.json();
+      S.stats = await api(wsPath('/stats'));
       render();
+      // Keep refreshing while documents are being indexed
+      clearTimeout(pollTimer);
+      if (S.stats.documents.some((d) => d.status === 'queued' || d.status === 'processing')) pollTimer = setTimeout(load, 2500);
     } catch (e) {
-      toast(e instanceof TypeError ? 'Couldn\'t reach the server.' : e.message, 'error');
+      if (e.status !== 401) toast(e.message, 'error');
     } finally {
       loading = false;
       $('wrap').classList.remove('loading'); $('refreshBtn').classList.remove('spin');
@@ -879,19 +857,15 @@ tbody tr:last-child td { border-bottom: 0; }
 
   const PRETTY = { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini' };
   async function loadStatus() {
-    const dot = $('statusDot'), txt = $('statusText');
-    const [health, cfg] = await Promise.all([fetch(`${API}/healthz`).then((r) => (r.ok ? r.json() : null)).catch(() => null), Nex.config()]);
-    if (!health) { dot.className = 'status-dot err'; txt.textContent = 'Backend unreachable'; $('modelChip').querySelector('span').textContent = 'offline'; return; }
-    dot.className = `status-dot ${health.database_connected ? 'ok' : 'warn'}`;
-    txt.textContent = health.database_connected ? 'All systems operational' : 'Database degraded';
+    const [ready, cfg] = await Promise.all([fetch('/readyz').then((r) => r.json()).catch(() => null), DR.config()]);
+    const chip = $('modelChip');
     if (cfg) {
       S.cfg = cfg;
-      $('cfgChat').textContent = cfg.chat_model; $('cfgChat').title = cfg.chat_model;
-      $('cfgEmbed').textContent = `${cfg.embedding_model} · ${cfg.embedding_dimensions}d`; $('cfgEmbed').title = $('cfgEmbed').textContent;
-      $('cfgTopK').textContent = `top-${cfg.top_k} cosine`;
-      $('modelChip').querySelector('span').textContent = `${PRETTY[cfg.chat_provider] || cfg.chat_provider} · ${cfg.chat_model}`;
+      chip.querySelector('span').textContent = `${PRETTY[cfg.chat_provider] || cfg.chat_provider} · ${cfg.chat_model}`;
+      chip.title = `Embeddings: ${cfg.embedding_model} (${cfg.embedding_dimensions}-d) · retrieval top-${cfg.top_k}`;
       renderPipeline();
     }
+    if (!ready || ready.status !== 'ok') { chip.querySelector('i').style.background = 'var(--warning)'; chip.title = 'Some services are degraded'; }
   }
 
   /* ---------------- Events ---------------- */
@@ -904,41 +878,34 @@ tbody tr:last-child td { border-bottom: 0; }
   $('askForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const q = $('askInput').value.trim();
-    if (q) location.href = `/chat?q=${encodeURIComponent(q)}`;
+    if (q) location.href = chatLink(q);
   });
   $('docSearch').addEventListener('input', (e) => { S.filter = e.target.value.trim(); if (S.stats) renderDocs(derive()); });
   $('refreshBtn').addEventListener('click', load);
 
-  const uploader = Nex.createUploader({ tray: $('tray'), onDone: (d) => { toast(`${d.name} is ready for questions`, 'success'); load(); } });
+  const uploader = DR.createUploader({ tray: $('tray'), onDone: (d) => { if (d.status === 'ready') toast(`${d.name} is ready for questions`, 'success'); load(); } });
   const pick = () => $('fileInput').click();
   $('fileInput').addEventListener('change', (e) => { uploader.enqueue(e.target.files); e.target.value = ''; $('documents').scrollIntoView({ block: 'start' }); });
-  $('uploadBtn').addEventListener('click', pick);
-  $('sideUploadBtn').addEventListener('click', () => { closeSidebar(); pick(); });
-  Nex.bindWindowDrop($('dropOverlay'), (files) => { uploader.enqueue(files); $('documents').scrollIntoView({ block: 'start' }); });
-
-  const closeSidebar = () => { $('sidebar').classList.remove('open'); $('scrim').classList.remove('open'); };
-  $('menuBtn').addEventListener('click', () => { $('sidebar').classList.add('open'); $('scrim').classList.add('open'); });
-  $('scrim').addEventListener('click', closeSidebar);
-  document.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', closeSidebar));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSidebar(); hideTip(); } });
+  $('uploadBtn')?.addEventListener('click', pick);
+  DR.bindWindowDrop($('dropOverlay'), (files) => { uploader.enqueue(files); $('documents').scrollIntoView({ block: 'start' }); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
   $('page').addEventListener('scroll', hideTip, { passive: true });
 
   // Re-draw charts on resize and theme change (they measure their container)
   let rt;
   const redraw = () => { clearTimeout(rt); rt = setTimeout(() => S.stats && render(), 120); };
   new ResizeObserver(redraw).observe($('qChart'));
-  window.addEventListener('nex:theme', redraw);
+  window.addEventListener('dr:theme', redraw);
 
-  // Keep it fresh while visible
   setInterval(() => { if (document.visibilityState === 'visible' && !uploader.busy()) load(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
 
   /* ---------------- Boot ---------------- */
-  Nex.initTheme($('themeBtn'), $('themeIcon'));
   renderPipeline();
   loadStatus();
-  load();
-})();
+  await load();
+  if (location.hash === '#documents') $('documents').scrollIntoView({ block: 'start' });
+})().catch((e) => { if (e?.status !== 401) DR.toast(e.message || 'Something went wrong', 'error'); });
 </script>
 </body>
 </html>

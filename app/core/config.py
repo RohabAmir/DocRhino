@@ -1,74 +1,103 @@
-# Copyright 2024
-# Directory: yt-rag/app/core/config.py
-
 """
-Configuration management for the RAG application.
-Handles environment variables and application settings.
+Application settings, loaded from environment variables (and .env locally).
 """
 
-import os
-from typing import Literal
-from pydantic_settings import BaseSettings
+from functools import lru_cache
+from typing import List, Literal
+
 from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Application settings loaded from environment variables."""
-    
-    # Supabase Configuration
-    supabase_url: str = Field(..., env="SUPABASE_URL")
-    supabase_anon_key: str = Field(..., env="SUPABASE_ANON_KEY")
-    supabase_service_role_key: str = Field(..., env="SUPABASE_SERVICE_ROLE_KEY")
-    
-    # AI Provider Configuration
-    ai_provider: Literal["openai", "anthropic", "gemini"] = Field(default="openai", env="AI_PROVIDER")
-    
-    # Embedding Provider Configuration
-    embedding_provider: Literal["openai", "gemini"] = Field(default="openai", env="EMBEDDING_PROVIDER")
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
 
-    # Gemini Configuration (free tier available for embeddings and chat)
-    gemini_api_key: str = Field(default="", env="GEMINI_API_KEY")
-    gemini_embed_model: str = Field(default="gemini-embedding-001", env="GEMINI_EMBED_MODEL")
-    gemini_chat_model: str = Field(default="gemini-3.5-flash", env="GEMINI_CHAT_MODEL")
+    app_name: str = "DocRhino"
+    environment: str = Field(default="development")
+    log_level: str = Field(default="INFO")
+    # Public base URL of this app, used in invitation and email links
+    public_url: str = Field(default="http://localhost:8000")
+    # Extra origins allowed to call the API from a browser (comma separated)
+    cors_origins: str = Field(default="")
+    # Timezone for times shown inside answer messages (IANA name)
+    app_timezone: str = Field(default="UTC")
 
-    # OpenAI Configuration (only required if used for embeddings or chat)
-    openai_api_key: str = Field(default="", env="OPENAI_API_KEY")
-    openai_embed_model: str = Field(default="text-embedding-3-small", env="OPENAI_EMBED_MODEL")
-    openai_chat_model: str = Field(default="gpt-4o", env="OPENAI_CHAT_MODEL")
-    
-    # Anthropic Configuration
-    anthropic_api_key: str = Field(default="", env="ANTHROPIC_API_KEY")
-    anthropic_chat_model: str = Field(default="claude-haiku-5-5", env="ANTHROPIC_CHAT_MODEL")
-    
-    # Application Configuration
-    environment: str = Field(default="development", env="ENVIRONMENT")
-    log_level: str = Field(default="INFO", env="LOG_LEVEL")
-    # Timezone for times shown to users in messages (IANA name, e.g. Asia/Karachi)
-    app_timezone: str = Field(default="Asia/Karachi", env="APP_TIMEZONE")
-    
-    # RAG Configuration
+    # ---- Database (Postgres + pgvector; Supabase session pooler in production)
+    database_url: str = Field(default="")
+    db_pool_min: int = Field(default=1)
+    db_pool_max: int = Field(default=10)
+    run_migrations: bool = Field(default=True)
+
+    # ---- Supabase (Auth + Storage)
+    supabase_url: str = Field(default="")
+    supabase_anon_key: str = Field(default="")
+    supabase_service_role_key: str = Field(default="")
+    # Only for projects still on the legacy HS256 JWT secret; new projects use JWKS
+    supabase_jwt_secret: str = Field(default="")
+    # Override the Auth base URL (tests point this at a local mock)
+    auth_url: str = Field(default="")
+    auth_google_enabled: bool = Field(default=False)
+    storage_bucket: str = Field(default="docrhino-documents")
+
+    # ---- AI providers
+    ai_provider: Literal["openai", "anthropic", "gemini"] = Field(default="gemini")
+    embedding_provider: Literal["openai", "gemini"] = Field(default="gemini")
+    gemini_api_key: str = Field(default="")
+    gemini_embed_model: str = Field(default="gemini-embedding-001")
+    gemini_chat_model: str = Field(default="gemini-3.5-flash")
+    # Used when the main model is overloaded (503) or too slow; empty disables the fallback
+    gemini_fallback_chat_model: str = Field(default="gemini-3.5-flash-lite")
+    chat_timeout_seconds: int = Field(default=15)
+    openai_api_key: str = Field(default="")
+    openai_embed_model: str = Field(default="text-embedding-3-small")
+    openai_chat_model: str = Field(default="gpt-4o")
+    anthropic_api_key: str = Field(default="")
+    anthropic_chat_model: str = Field(default="claude-haiku-5-5")
+
+    # ---- RAG
     default_top_k: int = Field(default=6)
-    chunk_size: int = Field(default=400)  # Approximate tokens
-    chunk_overlap: int = Field(default=60)  # 15% overlap
+    chunk_size: int = Field(default=400)      # approximate tokens
+    chunk_overlap: int = Field(default=60)
     temperature: float = Field(default=0.1)
-    embedding_dimensions: int = Field(default=1536)  # text-embedding-3-small dimensions
+    embedding_dimensions: int = Field(default=1536)
 
-    # Uploads
-    # Supabase's free plan caps stored files at 50 MB; raise this on paid plans
-    max_upload_mb: int = Field(default=50, env="MAX_UPLOAD_MB")
-    # Private bucket where the browser stages uploads before indexing
-    storage_bucket: str = Field(default="nexchat-uploads", env="STORAGE_BUCKET")
-    
-    class Config:
-        """Pydantic configuration."""
-        env_file = ".env"
-        case_sensitive = False
+    # ---- Uploads and ingestion
+    max_upload_mb: int = Field(default=50)
+    ingest_workers: int = Field(default=2)
+
+    # ---- Abuse protection (per process; use a shared store when scaling out)
+    rate_limit_ask_per_minute: int = Field(default=20)
+    rate_limit_auth_per_minute: int = Field(default=10)
+
+    # ---- Optional transactional email for invitations (https://resend.com)
+    resend_api_key: str = Field(default="")
+    email_from: str = Field(default="DocRhino <onboarding@resend.dev>")
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.lower() in ("production", "prod")
+
+    @property
+    def auth_base_url(self) -> str:
+        return (self.auth_url or f"{self.supabase_url.rstrip('/')}/auth/v1").rstrip("/")
+
+    @property
+    def cors_origin_list(self) -> List[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def chat_model(self) -> str:
+        return {"openai": self.openai_chat_model, "anthropic": self.anthropic_chat_model,
+                "gemini": self.gemini_chat_model}[self.ai_provider]
+
+    @property
+    def embed_model(self) -> str:
+        return {"openai": self.openai_embed_model, "gemini": self.gemini_embed_model}[self.embedding_provider]
 
 
-# Global settings instance
-settings = Settings()
-
-
+@lru_cache
 def get_settings() -> Settings:
-    """Get application settings instance."""
-    return settings
+    return Settings()
+
+
+settings = get_settings()

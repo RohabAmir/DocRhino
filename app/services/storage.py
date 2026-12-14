@@ -1,86 +1,112 @@
 """
-Supabase Storage staging for uploads.
+Document storage on Supabase Storage (private bucket, REST API).
 
-The browser uploads files straight to a private bucket through a short-lived
-signed URL, so large files never pass through the API server (Cloud Run caps
-request bodies at 32 MB). The API then downloads the file, indexes it and
-deletes the staged copy.
+Objects live at  {workspace_id}/{document_id}/{safe file name}.
+The browser uploads straight to storage through a short-lived signed URL, so
+large files never pass through the API server; downloads use signed URLs too.
 """
 
 import logging
 import os
 import re
-import uuid
-from typing import Dict
+from typing import List, Optional
+from urllib.parse import quote
 
 import httpx
 
-from ..core.config import get_settings
-from ..core.database import db
+from ..core.config import settings
 
 logger = logging.getLogger(__name__)
-settings = get_settings()
 
-STAGING_PREFIX = "incoming/"
-_DOWNLOAD_BLOCK = 1 << 20
+_BLOCK = 1 << 20
 
 
-class StorageStaging:
-    def __init__(self):
+def safe_filename(filename: str) -> str:
+    stem, ext = os.path.splitext(os.path.basename(filename))
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip("-.")[:100] or "document"
+    return stem + re.sub(r"[^A-Za-z0-9.]", "", ext)[:10].lower()
+
+
+def object_path(workspace_id: str, document_id: str, filename: str) -> str:
+    return f"{workspace_id}/{document_id}/{safe_filename(filename)}"
+
+
+class StorageError(Exception):
+    pass
+
+
+class SupabaseStorage:
+    def __init__(self) -> None:
         self.bucket = settings.storage_bucket
+        self.base = f"{settings.supabase_url.rstrip('/')}/storage/v1"
         self.available = False
+        self._client: Optional[httpx.AsyncClient] = None
 
-    def ensure_bucket(self) -> None:
-        """Create the private staging bucket if it doesn't exist yet."""
-        storage = db.get_client(admin=True).storage
+    @property
+    def client(self) -> httpx.AsyncClient:
+        if self._client is None:
+            key = settings.supabase_service_role_key
+            self._client = httpx.AsyncClient(
+                base_url=self.base, timeout=httpx.Timeout(30.0, read=300.0),
+                headers={"Authorization": f"Bearer {key}", "apikey": key})
+        return self._client
+
+    async def close(self) -> None:
+        if self._client:
+            await self._client.aclose()
+
+    def _obj(self, path: str) -> str:
+        return f"{self.bucket}/{quote(path)}"
+
+    async def ensure_bucket(self) -> None:
+        """Create the private bucket on first run."""
         try:
-            storage.get_bucket(self.bucket)
-        except Exception:
-            try:
-                storage.create_bucket(self.bucket, options={"public": False})
-                logger.info(f"Created private storage bucket '{self.bucket}'")
-            except Exception as e:
-                logger.warning(f"Storage bucket '{self.bucket}' unavailable, using direct uploads: {e}")
-                return
-        self.available = True
+            resp = await self.client.get(f"/bucket/{self.bucket}")
+            if resp.status_code != 200:
+                resp = await self.client.post("/bucket", json={
+                    "id": self.bucket, "name": self.bucket, "public": False,
+                    "file_size_limit": settings.max_upload_mb * 1024 * 1024})
+                resp.raise_for_status()
+                logger.info("Created private storage bucket '%s'", self.bucket)
+            self.available = True
+        except Exception as e:
+            logger.error("Storage bucket '%s' unavailable: %s", self.bucket, e)
+            self.available = False
 
-    @staticmethod
-    def is_staged_path(path: str) -> bool:
-        return (path.startswith(STAGING_PREFIX) and ".." not in path
-                and re.fullmatch(r"incoming/[0-9a-f]{32}/[A-Za-z0-9._-]{1,120}", path) is not None)
+    async def create_upload_url(self, path: str) -> str:
+        resp = await self.client.post(f"/object/upload/sign/{self._obj(path)}", json={})
+        if resp.status_code >= 400:
+            raise StorageError(f"sign upload failed: {resp.status_code} {resp.text[:200]}")
+        return f"{self.base}{resp.json()['url']}"
 
-    def create_upload_url(self, filename: str) -> Dict[str, str]:
-        stem, ext = os.path.splitext(filename)
-        safe = (re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip("-.")[:100] or "document") + \
-            re.sub(r"[^A-Za-z0-9.]", "", ext)[:10]
-        path = f"{STAGING_PREFIX}{uuid.uuid4().hex}/{safe}"
-        signed = db.get_client(admin=True).storage.from_(self.bucket).create_signed_upload_url(path)
-        return {"upload_url": signed["signed_url"], "path": path}
+    async def signed_download_url(self, path: str, filename: str, expires_in: int = 300) -> str:
+        resp = await self.client.post(f"/object/sign/{self._obj(path)}", json={"expiresIn": expires_in})
+        if resp.status_code >= 400:
+            raise StorageError(f"sign download failed: {resp.status_code}")
+        url = resp.json().get("signedURL") or resp.json().get("signedUrl")
+        return f"{self.base}{url}&download={quote(filename)}"
 
     async def download_to(self, path: str, dest: str) -> int:
-        """Stream a staged object to a local file; returns its size in bytes."""
-        url = f"{settings.supabase_url.rstrip('/')}/storage/v1/object/{self.bucket}/{path}"
-        headers = {
-            "Authorization": f"Bearer {settings.supabase_service_role_key}",
-            "apikey": settings.supabase_service_role_key,
-        }
         size = 0
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, read=300.0)) as client:
-            async with client.stream("GET", url, headers=headers) as resp:
-                if resp.status_code == 404 or resp.status_code == 400:
-                    raise FileNotFoundError(path)
-                resp.raise_for_status()
-                with open(dest, "wb") as out:
-                    async for block in resp.aiter_bytes(_DOWNLOAD_BLOCK):
-                        size += len(block)
-                        out.write(block)
+        async with self.client.stream("GET", f"/object/{self._obj(path)}") as resp:
+            if resp.status_code in (400, 404):
+                raise FileNotFoundError(path)
+            resp.raise_for_status()
+            with open(dest, "wb") as out:
+                async for block in resp.aiter_bytes(_BLOCK):
+                    size += len(block)
+                    out.write(block)
         return size
 
-    def remove(self, path: str) -> None:
+    async def remove(self, paths: List[str]) -> None:
+        """Best effort: a leftover object costs storage, never correctness."""
+        if not paths:
+            return
         try:
-            db.get_client(admin=True).storage.from_(self.bucket).remove([path])
-        except Exception as e:  # best effort: a leftover staged file is harmless
-            logger.warning(f"Couldn't delete staged file {path}: {e}")
+            resp = await self.client.request("DELETE", f"/object/{self.bucket}", json={"prefixes": paths})
+            resp.raise_for_status()
+        except Exception as e:
+            logger.warning("Couldn't delete %d storage object(s): %s", len(paths), e)
 
 
-staging = StorageStaging()
+storage = SupabaseStorage()
