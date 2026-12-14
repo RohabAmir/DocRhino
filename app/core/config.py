@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field(default="")
     gemini_embed_model: str = Field(default="gemini-embedding-001")
     gemini_chat_model: str = Field(default="gemini-3.5-flash")
-    # Used when the main model is overloaded (503) or too slow; empty disables the fallback
+    # Used when the main model is overloaded (503), too slow or out of quota (429); empty disables the fallback
     gemini_fallback_chat_model: str = Field(default="gemini-3.5-flash-lite")
     chat_timeout_seconds: int = Field(default=15)
     openai_api_key: str = Field(default="")

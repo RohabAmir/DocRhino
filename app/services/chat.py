@@ -151,7 +151,9 @@ class ChatService:
         except Exception as e:
             transient = any(k in str(e) for k in ("503", "504", "UNAVAILABLE", "DEADLINE", "overloaded", "high demand")) \
                 or isinstance(e, (asyncio.TimeoutError, TimeoutError)) or "timed out" in str(e).lower()
-            if not fallback or fallback == self.model or not transient:
+            # Gemini quotas are per model, so the fallback may still have some left.
+            quota = any(k in str(e) for k in ("429", "RESOURCE_EXHAUSTED"))
+            if not fallback or fallback == self.model or not (transient or quota):
                 raise
             logger.warning("Chat model %s unavailable (%s); falling back to %s", self.model, str(e)[:120], fallback)
             return await self._gemini_call(fallback, system_prompt, user_prompt)
