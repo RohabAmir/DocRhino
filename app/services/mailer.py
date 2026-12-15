@@ -2,10 +2,11 @@
 Transactional email: workspace invitations, password resets and sign-up
 confirmations, in one branded layout.
 
-Two transports, picked from the environment:
+Three transports, picked from the environment in this order:
+  GMAIL_* (OAuth)       Gmail's HTTPS API; works where SMTP ports are blocked
   RESEND_API_KEY        Resend's HTTP API (https://resend.com)
   SMTP_HOST (+ user)    any SMTP server: Resend, Postmark, SES, Gmail, ...
-With neither set, email is off: invite links are shown in the app for the
+With none set, email is off: invite links are shown in the app for the
 admin to share, and Supabase Auth sends its own reset/confirmation emails.
 """
 
@@ -16,6 +17,7 @@ import logging
 import pathlib
 import smtplib
 import ssl
+import time
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid, parseaddr
@@ -33,8 +35,12 @@ BRAND = "#B100CD"
 INK = "#0f1b3d"
 
 
+def _gmail_api_enabled() -> bool:
+    return bool(settings.gmail_client_id and settings.gmail_client_secret and settings.gmail_refresh_token)
+
+
 def enabled() -> bool:
-    return bool(settings.resend_api_key or settings.smtp_host)
+    return bool(_gmail_api_enabled() or settings.resend_api_key or settings.smtp_host)
 
 
 @dataclass
@@ -203,7 +209,7 @@ async def _send_resend(msg: Email) -> None:
             raise RuntimeError(f"Resend {resp.status_code}: {resp.text[:300]}")
 
 
-def _send_smtp_sync(msg: Email) -> None:
+def _mime(msg: Email) -> EmailMessage:
     m = EmailMessage()
     name, addr = parseaddr(settings.email_from)
     m["From"] = formataddr((name, addr)) if addr else settings.email_from
@@ -214,6 +220,34 @@ def _send_smtp_sync(msg: Email) -> None:
     m.add_alternative(msg.html, subtype="html")
     m.get_payload()[1].add_related(_logo(), maintype="image", subtype="png", cid=f"<{LOGO_CID}>",
                                    filename="docrhino.png")
+    return m
+
+
+_gmail_token = {"value": "", "expires_at": 0.0}
+
+
+async def _send_gmail_api(msg: Email) -> None:
+    async with httpx.AsyncClient(timeout=20) as client:
+        if time.monotonic() > _gmail_token["expires_at"]:
+            resp = await client.post("https://oauth2.googleapis.com/token", data={
+                "client_id": settings.gmail_client_id, "client_secret": settings.gmail_client_secret,
+                "refresh_token": settings.gmail_refresh_token, "grant_type": "refresh_token"})
+            if resp.status_code >= 400:
+                raise RuntimeError(f"Gmail sign-in failed ({resp.status_code}): {resp.text[:200]}")
+            body = resp.json()
+            _gmail_token.update(value=body["access_token"],
+                                expires_at=time.monotonic() + int(body.get("expires_in", 3600)) - 60)
+        raw = base64.urlsafe_b64encode(_mime(msg).as_bytes()).decode()
+        resp = await client.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                                 json={"raw": raw}, headers={"Authorization": f"Bearer {_gmail_token['value']}"})
+        if resp.status_code == 401:
+            _gmail_token["expires_at"] = 0.0      # revoked early: sign in again next time
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Gmail API {resp.status_code}: {resp.text[:300]}")
+
+
+def _send_smtp_sync(msg: Email) -> None:
+    m = _mime(msg)
     ctx = ssl.create_default_context()
     port = settings.smtp_port
     if port in (465, 2465):
@@ -231,7 +265,9 @@ def _send_smtp_sync(msg: Email) -> None:
 
 async def deliver(msg: Email) -> None:
     """Send one email; raises on failure. Tests replace this."""
-    if settings.resend_api_key:
+    if _gmail_api_enabled():
+        await _send_gmail_api(msg)
+    elif settings.resend_api_key:
         await _send_resend(msg)
     elif settings.smtp_host:
         await asyncio.to_thread(_send_smtp_sync, msg)

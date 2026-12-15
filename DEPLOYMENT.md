@@ -61,7 +61,14 @@ DocRhino emails invitations, so admins don't have to copy and paste links. New t
 
 Without a verified domain, Resend only delivers to the address of your own Resend account, so invitations to anyone else fail. The app still shows the invite link in that case, so nothing breaks.
 
-**Option B: Gmail (no domain needed, about 500 emails a day).**
+**Option B: Gmail API (no domain needed; works on Render's free plan).**
+Render's free web services block the SMTP ports (25, 465, 587), so this sends over HTTPS instead.
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Gmail API**.
+2. **OAuth consent screen** → External → **Publish app**. In "Testing" mode the refresh token expires after 7 days.
+3. Create an **OAuth client ID** and get a refresh token for the sending Gmail account with the scope `https://www.googleapis.com/auth/gmail.send`.
+4. Set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` and `EMAIL_FROM=DocRhino <that Gmail address>`.
+
+**Option C: Gmail SMTP (local development or a paid Render plan).**
 1. Turn on 2-Step Verification for the Google account, then create an **App password** at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
 2. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER=<your Gmail address>`, `SMTP_PASSWORD=<the 16-character app password>` and `EMAIL_FROM=DocRhino <your Gmail address>`.
 
@@ -92,7 +99,7 @@ To check it works: **Settings → Members → Invite people** should say *Invita
 | `SUPABASE_JWT_SECRET` | Optional (see 1b) |
 | `GEMINI_API_KEY` | From [Google AI Studio](https://aistudio.google.com/apikey) |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Optional; only if you switch `AI_PROVIDER` / `EMBEDDING_PROVIDER` |
-| `RESEND_API_KEY` + `EMAIL_FROM` | Invitation, password-reset and confirmation emails (section 1d). Or `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` instead |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `EMAIL_FROM` | Invitation, password-reset and confirmation emails (section 1d). `RESEND_API_KEY` or `SMTP_*` work too; add them in the dashboard |
 
 4. **Apply.** The first build takes about 3–4 minutes. When the deploy log shows `Applied migrations: 001_multitenant` and `Ingestion workers started`, open the URL and sign up.
 

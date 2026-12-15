@@ -59,6 +59,9 @@ os.environ.update({
     "SMTP_HOST": "",          # never send real email from tests, whatever .env says
     "SMTP_USER": "",
     "SMTP_PASSWORD": "",
+    "GMAIL_CLIENT_ID": "",
+    "GMAIL_CLIENT_SECRET": "",
+    "GMAIL_REFRESH_TOKEN": "",
 })
 
 from tests import mock_gotrue  # noqa: E402

@@ -70,8 +70,12 @@ class Settings(BaseSettings):
     rate_limit_auth_per_minute: int = Field(default=10)
 
     # ---- Transactional email: invitations, password resets, sign-up confirmations.
-    # Set RESEND_API_KEY (https://resend.com) or SMTP_*; with neither, invite links are
+    # Set GMAIL_* (Gmail API over HTTPS; works where SMTP ports are blocked, e.g. Render's
+    # free plan), RESEND_API_KEY (https://resend.com) or SMTP_*; with none, invite links are
     # shown in the app and Supabase Auth sends its own reset/confirmation emails.
+    gmail_client_id: str = Field(default="")
+    gmail_client_secret: str = Field(default="")
+    gmail_refresh_token: str = Field(default="")       # OAuth scope: gmail.send
     resend_api_key: str = Field(default="")
     smtp_host: str = Field(default="")
     smtp_port: int = Field(default=587)

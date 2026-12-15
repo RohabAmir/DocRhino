@@ -4,7 +4,7 @@ services:
   - type: web
     name: docrhino
     runtime: docker
-    plan: starter            # free also works, but sleeps after 15 min idle (and pauses the indexing worker)
+    plan: free              # sleeps after 15 min idle and blocks SMTP ports; "starter" stays awake
     region: singapore        # closest Render region to the Supabase project (Seoul, ap-northeast-2)
     branch: main
     dockerfilePath: ./Dockerfile
@@ -23,8 +23,6 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: SUPABASE_JWT_SECRET
-        sync: false          # optional; leave blank for JWKS (asymmetric keys)
       - key: STORAGE_BUCKET
         value: docrhino-documents
       - key: AI_PROVIDER
@@ -35,22 +33,17 @@ services:
         sync: false
       - key: GEMINI_CHAT_MODEL
         value: gemini-3.5-flash
-      - key: OPENAI_API_KEY
-        sync: false          # optional
-      - key: ANTHROPIC_API_KEY
-        sync: false          # optional
-      - key: RESEND_API_KEY
-        sync: false          # invitation, password-reset and confirmation emails (or use SMTP_* below)
+      # Email through the Gmail API (HTTPS), because the free plan blocks SMTP ports
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
       - key: EMAIL_FROM
-        sync: false          # e.g. DocRhino <noreply@yourdomain.com>, on a domain verified in Resend
-      - key: SMTP_HOST
-        sync: false          # optional alternative to Resend, e.g. smtp.gmail.com
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
-        sync: false
+        sync: false          # e.g. DocRhino <you@gmail.com>, the Gmail account that granted access
+      # Optional, add in the dashboard if needed: RESEND_API_KEY, SMTP_*, OPENAI_API_KEY,
+      # ANTHROPIC_API_KEY, SUPABASE_JWT_SECRET (legacy HS256 projects only)
       - key: AUTH_GOOGLE_ENABLED
         value: "false"
       - key: MAX_UPLOAD_MB

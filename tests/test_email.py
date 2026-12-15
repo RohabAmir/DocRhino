@@ -161,3 +161,36 @@ def test_email_content_is_escaped():
     msg = mailer.invitation_email("a@example.com", "<script>x</script>", "Eve <evil>", "member",
                                   "https://docrhino.app/invite/abc", has_account=False)
     assert "<script>" not in msg.html and "&lt;script&gt;" in msg.html and "Eve &lt;evil&gt;" in msg.html
+
+
+async def test_gmail_api_transport(monkeypatch):
+    """Gmail over HTTPS: token is fetched once, and the message is valid MIME with the logo inline."""
+    import base64
+    import email
+
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.url.host == "oauth2.googleapis.com":
+            return httpx.Response(200, json={"access_token": "at-1", "expires_in": 3600})
+        return httpx.Response(200, json={"id": "m1"})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(mailer.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(handler)))
+    monkeypatch.setitem(mailer._gmail_token, "expires_at", 0.0)
+    for k in ("gmail_client_id", "gmail_client_secret", "gmail_refresh_token"):
+        monkeypatch.setattr(settings, k, "x")
+    monkeypatch.setattr(settings, "smtp_host", "smtp.invalid")     # Gmail API wins over SMTP
+
+    assert mailer.enabled()
+    msg = mailer.password_reset_email("a@example.com", "https://docrhino.app/auth/confirm?x=1", "Ana")
+    await mailer.deliver(msg)
+    await mailer.deliver(msg)
+    assert [c.url.host for c in calls] == ["oauth2.googleapis.com"] + ["gmail.googleapis.com"] * 2
+    assert calls[1].headers["authorization"] == "Bearer at-1"
+    import json
+    parsed = email.message_from_bytes(base64.urlsafe_b64decode(json.loads(calls[1].content)["raw"]))
+    assert parsed["To"] == "a@example.com" and parsed["Subject"] == msg.subject
+    assert any(p.get("Content-ID") == "<docrhino-logo>" for p in parsed.walk())
