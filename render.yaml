@@ -5,7 +5,7 @@ services:
     name: docrhino
     runtime: docker
     plan: starter            # free also works, but sleeps after 15 min idle (and pauses the indexing worker)
-    region: oregon           # pick the region closest to your Supabase project
+    region: singapore        # closest Render region to the Supabase project (Seoul, ap-northeast-2)
     branch: main
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
