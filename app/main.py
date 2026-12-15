@@ -155,6 +155,7 @@ async def landing():
 @app.get("/forgot", include_in_schema=False)
 @app.get("/reset-password", include_in_schema=False)
 @app.get("/auth/callback", include_in_schema=False)
+@app.get("/auth/confirm", include_in_schema=False)
 async def auth_pages():
     return _page("auth.html")
 

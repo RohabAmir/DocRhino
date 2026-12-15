@@ -47,8 +47,27 @@ JWT verification uses your project's JWKS automatically. You only need `SUPABASE
 | Redirect URLs | `https://<your-service>.onrender.com/auth/callback`<br>`https://<your-service>.onrender.com/**`<br>`http://localhost:8000/**` (for local development) |
 
 **Authentication → Sign In / Providers → Email**:
-- **Confirm email**: on (recommended). New users get a confirmation link that lands on `/auth/callback`.
-- The built-in email sender is rate-limited (a few emails per hour). Before inviting real users, add your own SMTP under **Authentication → Emails → SMTP Settings**. Resend, Postmark and SES all work.
+- **Confirm email**: on (recommended).
+- With email set up in DocRhino (section 1d), DocRhino sends its own branded confirmation, password-reset and invitation emails, and the links point at your own domain. Supabase's built-in sender (a few emails an hour) is then only used for Google sign-in edge cases. If you skip 1d, add custom SMTP under **Authentication → Emails → SMTP Settings** before inviting real users.
+
+### 1d. Email (invitations, password resets, confirmations)
+
+DocRhino emails invitations, so admins don't have to copy and paste links. New teammates click the link, create their password and land in the workspace, with no separate sign-up or confirmation step.
+
+**Option A: Resend (recommended).**
+1. Create an account at [resend.com](https://resend.com) and an API key under **API Keys**.
+2. **Domains → Add domain**, then add the DNS records it shows at your domain registrar. Wait until it says *Verified*.
+3. Set `RESEND_API_KEY` and `EMAIL_FROM=DocRhino <noreply@yourdomain.com>` on Render.
+
+Without a verified domain, Resend only delivers to the address of your own Resend account, so invitations to anyone else fail. The app still shows the invite link in that case, so nothing breaks.
+
+**Option B: Gmail (no domain needed, about 500 emails a day).**
+1. Turn on 2-Step Verification for the Google account, then create an **App password** at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
+2. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER=<your Gmail address>`, `SMTP_PASSWORD=<the 16-character app password>` and `EMAIL_FROM=DocRhino <your Gmail address>`.
+
+Emails then come from your Gmail address. That's fine to start with; move to Option A when you have a domain.
+
+To check it works: **Settings → Members → Invite people** should say *Invitation sent*, and **Forgot password?** on the sign-in page should deliver a *Reset your DocRhino password* email.
 
 **Optional, Google sign-in:**
 1. Enable Google under **Sign In / Providers** using a Google OAuth client.
@@ -73,7 +92,7 @@ JWT verification uses your project's JWKS automatically. You only need `SUPABASE
 | `SUPABASE_JWT_SECRET` | Optional (see 1b) |
 | `GEMINI_API_KEY` | From [Google AI Studio](https://aistudio.google.com/apikey) |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Optional; only if you switch `AI_PROVIDER` / `EMBEDDING_PROVIDER` |
-| `RESEND_API_KEY` | Optional; enables invitation emails |
+| `RESEND_API_KEY` + `EMAIL_FROM` | Invitation, password-reset and confirmation emails (section 1d). Or `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` instead |
 
 4. **Apply.** The first build takes about 3–4 minutes. When the deploy log shows `Applied migrations: 001_multitenant` and `Ingestion workers started`, open the URL and sign up.
 
@@ -105,8 +124,9 @@ Then, in the browser:
 1. **Sign up** and confirm your email. The first login creates your workspace automatically.
 2. **Upload** a document from the dashboard and watch it go *Queued → Reading → Embedding → Ready*.
 3. **Ask** a question in **Ask DocRhino** and click a citation.
-4. **Settings → Members → Invite people.** Open the link in a private window and sign up with the invited address.
-5. **Settings → API keys.** Create a key and run the curl example shown on that page.
+4. **Settings → Members → Invite people.** The invitee gets an email; they click it, create a password and land in the workspace.
+5. **Sign out → Forgot password?** The reset email arrives; its link lets you choose a new password.
+6. **Settings → API keys.** Create a key and run the curl example shown on that page.
 
 ## 4. Custom domain (optional)
 
@@ -133,6 +153,8 @@ Render → your service → **Settings → Custom Domains**. Add the domain and 
 | `password authentication failed` | The URI still contains `[YOUR-PASSWORD]`, or the password has special characters that need URL-encoding. |
 | Signing in redirects to `localhost` | `PUBLIC_URL` or the Supabase **Site URL** still points at localhost. |
 | "Cross-site request blocked." (403) on writes | `PUBLIC_URL` doesn't match the domain in the browser's address bar. |
-| Confirmation emails never arrive | You hit Supabase's built-in email rate limit. Configure custom SMTP. |
+| Confirmation emails never arrive | Set up email (section 1d). Without it, Supabase's built-in sender allows only a few emails an hour. |
+| Invite says "Email couldn't be sent" | Check Render logs for `Email to … failed`. With Resend, `403` means `EMAIL_FROM` isn't on a verified domain. With Gmail, use an App password, not your normal password. |
+| Reset or confirmation link says it's invalid | Links work once and expire (reset: 1 hour). Some email scanners open links early; request a new one. |
 | `/readyz` shows `"storage": false` | Check `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. |
 | Answers are slow or say the model is busy | The primary Gemini model is overloaded. DocRhino falls back to `GEMINI_FALLBACK_CHAT_MODEL` after `CHAT_TIMEOUT_SECONDS`; lower the timeout or switch `GEMINI_CHAT_MODEL`. |

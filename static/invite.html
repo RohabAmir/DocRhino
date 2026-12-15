@@ -29,6 +29,15 @@ h1 b { background: var(--brand-gradient); -webkit-background-clip: text; backgro
 .actions { display: flex; flex-direction: column; gap: 10px; }
 .actions .btn-primary, .actions .btn-ghost { width: 100%; padding: 12px; }
 .small { margin-top: 16px; font-size: 12.5px; color: var(--text-3); line-height: 1.5; }
+.small a { color: inherit; text-decoration: underline; }
+form.join { text-align: left; display: grid; gap: 14px; }
+form.join h2 { font-size: 15px; font-weight: 700; }
+.err { display: none; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); }
+.err.show { display: block; }
+.pw { position: relative; }
+.pw .input { padding-right: 42px; }
+.pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--text-3); cursor: pointer; padding: 6px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -59,6 +68,20 @@ h1 b { background: var(--brand-gradient); -webkit-background-clip: text; backgro
   const signedInAs = me?.user?.email;
   const matches = signedInAs && signedInAs.toLowerCase() === inv.email.toLowerCase();
   const next = encodeURIComponent(location.pathname);
+  const loginHref = `/login?next=${next}&email=${encodeURIComponent(inv.email)}`;
+  const register = `
+    <form class="join" id="join" novalidate>
+      <h2>Create your password to join</h2>
+      <div class="err" id="joinErr" role="alert"></div>
+      <div class="field"><label for="jEmail">Email</label><input class="input" id="jEmail" type="email" value="${esc(inv.email)}" readonly autocomplete="username"></div>
+      <div class="field"><label for="jName">Your full name</label><input class="input" id="jName" autocomplete="name" maxlength="80" required placeholder="e.g. Sara Khan"></div>
+      <div class="field"><label for="jPass">Create a password</label>
+        <div class="pw"><input class="input" id="jPass" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"><button type="button" id="peek" aria-label="Show password">Show</button></div></div>
+      <button class="btn-primary" type="submit" style="width:100%;padding:12px">Create account &amp; join</button>
+    </form>
+    <p class="small">Already have a DocRhino account? <a href="${loginHref}">Sign in instead</a></p>`;
+  const signIn = `<a class="btn-primary" href="${loginHref}" style="text-decoration:none">Sign in to accept</a>
+    <p class="small">You already have an account with ${esc(inv.email)}. Forgot your password? <a href="/forgot">Reset it</a></p>`;
 
   card.innerHTML = `${head}
     <h1>Join <b>${esc(inv.workspace)}</b></h1>
@@ -73,8 +96,30 @@ h1 b { background: var(--brand-gradient); -webkit-background-clip: text; backgro
       ? '<button class="btn-primary" id="accept">Accept invitation</button>'
       : signedInAs
         ? `<button class="btn-primary" id="switch">Sign in as ${esc(inv.email)}</button>`
-        : `<a class="btn-primary" href="/signup?next=${next}" style="text-decoration:none">Create an account</a><a class="btn-ghost" href="/login?next=${next}">I already have an account</a>`}</div>
+        : inv.has_account ? signIn : register}</div>
     <p class="small">${esc(roleText)}.${signedInAs && !matches ? ` You're signed in as ${esc(signedInAs)}.` : ''}</p>`;
+
+  $('peek')?.addEventListener('click', (e) => {
+    const i = $('jPass'); i.type = i.type === 'password' ? 'text' : 'password'; e.target.textContent = i.type === 'password' ? 'Show' : 'Hide';
+  });
+  $('join')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fail = (m) => { $('joinErr').textContent = m; $('joinErr').classList.toggle('show', !!m); };
+    const full_name = $('jName').value.trim(), password = $('jPass').value;
+    if (!full_name) return fail('Tell us your name.');
+    if (password.length < 8) return fail('Use at least 8 characters for your password.');
+    fail('');
+    const b = e.target.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Creating your account…';
+    try {
+      const r = await api(`/api/v1/invitations/${encodeURIComponent(token)}/register`, { method: 'POST', body: { full_name, password }, redirectOn401: false });
+      localStorage.setItem('dr.ws', r.workspace_id);
+      location.replace('/app');
+    } catch (x) {
+      b.disabled = false; b.textContent = 'Create account & join';
+      if (x.status === 409) { e.target.outerHTML = signIn; return; }
+      fail(x.message);
+    }
+  });
 
   $('accept')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Joining…';

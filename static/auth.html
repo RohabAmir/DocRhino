@@ -113,6 +113,7 @@ form { margin-top: 26px; display: flex; flex-direction: column; gap: 16px; }
       <section data-view="login" hidden>
         <h2>Welcome back</h2>
         <p class="sub">Sign in to your DocRhino workspace.</p>
+        <div class="notice" id="resetNote" hidden style="margin-top:18px"><svg><use href="#i-check"/></svg><span>Your password was changed and you've been signed out everywhere. Sign in with your new password.</span></div>
         <div class="notice" id="inviteNote" hidden style="margin-top:18px"><svg><use href="#i-mail"/></svg><span>Sign in with the address your invitation was sent to, and you'll join the workspace right after.</span></div>
         <form id="loginForm" novalidate>
           <div class="form-error" id="loginErr" role="alert"></div>
@@ -170,7 +171,7 @@ form { margin-top: 26px; display: flex; flex-direction: column; gap: 16px; }
       <!-- Reset (from email link) -->
       <section data-view="reset" hidden>
         <h2>Choose a new password</h2>
-        <p class="sub">You're signed in from your reset link. Pick a new password to finish.</p>
+        <p class="sub">Pick a new password for your account. You'll then sign in with it.</p>
         <form id="resetForm" novalidate>
           <div class="form-error" id="resetErr" role="alert"></div>
           <div class="field"><label for="rPass">New password</label>
@@ -198,8 +199,10 @@ form { margin-top: 26px; display: flex; flex-direction: column; gap: 16px; }
   const next = safeNext(params.get('next'));
   const keepNext = (href) => (params.get('next') ? `${href}?next=${encodeURIComponent(params.get('next'))}` : href);
   if (next.startsWith('/invite/')) $('inviteNote').hidden = false;
+  if (params.get('email')) ['lEmail', 'fEmail'].forEach((id) => { $(id).value = params.get('email'); });
+  if (params.get('reset') === '1') $('resetNote').hidden = false;
 
-  const VIEWS = { '/login': 'login', '/signup': 'signup', '/forgot': 'forgot', '/reset-password': 'reset', '/auth/callback': 'callback' };
+  const VIEWS = { '/login': 'login', '/signup': 'signup', '/forgot': 'forgot', '/reset-password': 'reset', '/auth/callback': 'callback', '/auth/confirm': 'callback' };
   function show(view, push) {
     document.querySelectorAll('[data-view]').forEach((s) => { s.hidden = s.dataset.view !== view; });
     const title = { login: 'Sign in', signup: 'Create account', forgot: 'Reset password', reset: 'New password', confirm: 'Check your inbox', callback: 'Signing in' }[view];
@@ -271,7 +274,10 @@ form { margin-top: 26px; display: flex; flex-direction: column; gap: 16px; }
     const password = $('rPass').value;
     if (password.length < 8) return err('resetErr', 'Use at least 8 characters.');
     err('resetErr'); busy(e.target, true, 'Saving…');
-    try { await api('/auth/password', { method: 'POST', body: { password }, redirectOn401: false }); toast('Password updated', 'success'); setTimeout(() => location.replace('/app'), 600); }
+    try {
+      const r = await api('/auth/password', { method: 'POST', body: { password }, redirectOn401: false });
+      location.replace(`/login?reset=1${r.email ? `&email=${encodeURIComponent(r.email)}` : ''}`);
+    }
     catch (x) { err('resetErr', x.status === 401 ? 'Your reset link has expired. Request a new one.' : x.message); busy(e.target, false); }
   });
 
@@ -288,9 +294,24 @@ form { margin-top: 26px; display: flex; flex-direction: column; gap: 16px; }
     } catch (x) { $('cbMsg').textContent = x.message; }
   }
 
+  // Links in our own emails: /auth/confirm?token_hash=…&type=signup|recovery
+  async function handleConfirm() {
+    const token_hash = params.get('token_hash'), type = params.get('type');
+    history.replaceState(null, '', location.pathname + (params.get('next') ? `?next=${encodeURIComponent(params.get('next'))}` : ''));
+    if (!token_hash || !type) { show('login'); return; }
+    try {
+      await api('/auth/verify', { method: 'POST', body: { token_hash, type }, redirectOn401: false });
+      if (type === 'recovery') { history.replaceState(null, '', '/reset-password'); show('reset'); }
+      else location.replace(next);
+    } catch (x) {
+      $('cbMsg').innerHTML = `${DR.esc(x.message)} <a class="link-btn" href="${type === 'recovery' ? '/forgot' : '/login'}">${type === 'recovery' ? 'Send a new reset link' : 'Go to sign in'}</a>`;
+    }
+  }
+
   const view = VIEWS[location.pathname] || 'login';
   show(view);
-  if (view === 'callback') handleCallback();
+  if (location.pathname === '/auth/confirm') handleConfirm();
+  else if (view === 'callback') handleCallback();
   if (view === 'login' || view === 'signup') {
     // Already signed in? Skip the form.
     fetch('/api/v1/me', { credentials: 'same-origin' }).then((r) => { if (r.ok) location.replace(next); }).catch(() => {});

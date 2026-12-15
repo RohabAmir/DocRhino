@@ -26,6 +26,7 @@ app = FastAPI()
 users: Dict[str, dict] = {}       # email -> {id, email, password, user_metadata}
 refresh_tokens: Dict[str, str] = {}
 recoveries: list = []
+links: Dict[str, tuple] = {}       # hashed token -> (email, type)
 
 
 def issue(user: dict, ttl: int = TOKEN_TTL) -> dict:
@@ -39,9 +40,10 @@ def issue(user: dict, ttl: int = TOKEN_TTL) -> dict:
             "user": {"id": user["id"], "email": user["email"], "user_metadata": user["user_metadata"]}}
 
 
-def create_user(email: str, password: str = "password123", full_name: str = "Test User") -> dict:
+def create_user(email: str, password: str = "password123", full_name: str = "Test User",
+                confirmed: bool = True) -> dict:
     user = {"id": str(uuid.uuid4()), "email": email.lower(), "password": password,
-            "user_metadata": {"full_name": full_name}}
+            "user_metadata": {"full_name": full_name}, "confirmed": confirmed}
     users[user["email"]] = user
     return user
 
@@ -78,6 +80,8 @@ async def token(request: Request, grant_type: str):
         if not user or user["password"] != body.get("password"):
             return JSONResponse({"error": "invalid_grant", "error_code": "invalid_credentials",
                                  "error_description": "Invalid login credentials"}, status_code=400)
+        if not user.get("confirmed", True):
+            return JSONResponse({"error_code": "email_not_confirmed", "msg": "Email not confirmed"}, status_code=400)
         return issue(user)
     if grant_type == "refresh_token":
         email = refresh_tokens.pop(body.get("refresh_token", ""), None)
@@ -112,7 +116,11 @@ async def put_user(request: Request, authorization: str = Header("")):
 
 
 @app.post("/logout")
-async def logout():
+async def logout(scope: str = "local", authorization: str = Header("")):
+    if scope == "global":
+        email = _user_from(authorization)["email"]
+        for rt in [k for k, v in refresh_tokens.items() if v == email]:
+            refresh_tokens.pop(rt)
     return JSONResponse(None, status_code=204)
 
 
@@ -122,10 +130,62 @@ async def recover(request: Request):
     return {}
 
 
+# ---- admin API (service-role key)
+
+def _admin(authorization: str) -> None:
+    if not authorization.startswith("Bearer ") or len(authorization) < 12:
+        raise HTTPException(401)
+
+
+@app.post("/admin/users")
+async def admin_create_user(request: Request, authorization: str = Header("")):
+    _admin(authorization)
+    body = await request.json()
+    email = body["email"].lower()
+    if email in users:
+        return JSONResponse({"code": 422, "error_code": "email_exists",
+                             "msg": "A user with this email address has already been registered"}, status_code=422)
+    user = create_user(email, body["password"], (body.get("user_metadata") or {}).get("full_name", ""),
+                       confirmed=bool(body.get("email_confirm")))
+    return {"id": user["id"], "email": email, "user_metadata": user["user_metadata"]}
+
+
+@app.post("/admin/generate_link")
+async def admin_generate_link(request: Request, authorization: str = Header("")):
+    _admin(authorization)
+    body = await request.json()
+    email, kind = body["email"].lower(), body["type"]
+    if kind == "signup":
+        if email in users and users[email].get("confirmed"):
+            return JSONResponse({"code": 422, "error_code": "email_exists",
+                                 "msg": "A user with this email address has already been registered"}, status_code=422)
+        if email not in users:
+            create_user(email, body.get("password", ""), (body.get("data") or {}).get("full_name", ""),
+                        confirmed=False)
+    elif email not in users:
+        return JSONResponse({"code": 404, "error_code": "user_not_found", "msg": "User not found"}, status_code=404)
+    hashed = secrets.token_hex(28)
+    links[hashed] = (email, kind)
+    u = users[email]
+    return {"id": u["id"], "email": email, "user_metadata": u["user_metadata"],
+            "action_link": f"http://mock/verify?token={hashed}", "hashed_token": hashed,
+            "verification_type": kind, "redirect_to": ""}
+
+
+@app.post("/verify")
+async def verify(request: Request):
+    body = await request.json()
+    found = links.pop(body.get("token_hash", ""), None)
+    if not found or found[1] != body.get("type"):
+        return JSONResponse({"code": 403, "error_code": "otp_expired",
+                             "msg": "Email link is invalid or has expired"}, status_code=403)
+    user = users[found[0]]
+    user["confirmed"] = True
+    return issue(user)
+
+
 if __name__ == "__main__":
     import uvicorn
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 9999
-    for email, name in (("ava@acme.example", "Ava Patel"), ("ben@acme.example", "Ben Ortiz"),
-                        ("cara@globex.example", "Cara Lin")):
-        create_user(email, "password123", name)
+    # No seeded accounts: sign up through the app like a real user.
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

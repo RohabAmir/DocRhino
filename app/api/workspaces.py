@@ -4,18 +4,23 @@ API keys, usage and the audit log.
 """
 
 import logging
+from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import errors as pg_errors
 from pydantic import BaseModel, EmailStr, Field
 
-from ..auth.deps import (Principal, WorkspaceCtx, client_ip, current_principal, current_user, workspace)
+from ..api.auth import _set_session
+from ..auth.deps import (Principal, WorkspaceCtx, _sync_user, client_ip, current_principal, current_user,
+                         workspace)
+from ..auth.gotrue import AuthError, gotrue
 from ..auth.permissions import ROLE_PERMS, Perm, Role, can_assign
 from ..auth.tokens import new_api_key, new_invite_token, sha256_hex
 from ..core.config import settings
 from ..core.db import db
+from ..core.ratelimit import RateLimiter
 from ..services import audit, mailer, plans
 from ..services.storage import storage
 
@@ -23,6 +28,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["Workspaces"])
 
 INVITE_TTL = timedelta(days=7)
+_register_limiter = RateLimiter(settings.rate_limit_auth_per_minute)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -208,6 +214,11 @@ async def remove_member(user_id: str, ctx: WorkspaceCtx = Depends(workspace(Perm
 
 # --------------------------------------------------------------------------- invitations
 
+async def _has_account(cur, email: str) -> bool:
+    await cur.execute("SELECT 1 FROM docrhino.users WHERE lower(email) = %s", (email.lower(),))
+    return await cur.fetchone() is not None
+
+
 class InviteIn(BaseModel):
     email: EmailStr
     role: Literal["admin", "member", "viewer"] = "member"
@@ -257,10 +268,12 @@ async def invite(body: InviteIn, ctx: WorkspaceCtx = Depends(workspace(Perm.MEMB
         row = await cur.fetchone()
         await audit.record(cur, ctx, "member.invited", target_type="invitation", target_id=row["id"],
                            target_label=email, metadata={"role": body.role})
+    async with db.system() as cur:
+        has_account = await _has_account(cur, email)
     link = f"{settings.public_url.rstrip('/')}/invite/{token}"
     emailed = await mailer.send_invitation(email, ctx.workspace_name, ctx.principal.full_name
-                                           or ctx.principal.label, body.role, link)
-    return {**_invite_json(row), "link": link, "emailed": emailed}
+                                           or ctx.principal.label, body.role, link, has_account)
+    return {**_invite_json(row), "link": link, "emailed": emailed, "email_enabled": mailer.enabled()}
 
 
 @router.delete("/workspaces/{workspace_id}/invitations/{invitation_id}")
@@ -298,12 +311,50 @@ async def preview_invitation(token: str):
     """Public: what an invite link is for (no sign-in needed to look)."""
     async with db.system() as cur:
         inv = await _open_invitation(cur, token)
+        has_account = await _has_account(cur, inv["email"])
     return {"workspace": inv["workspace_name"], "role": inv["role"], "email": inv["email"],
-            "invited_by": inv["inviter"], "expires_at": _iso(inv["expires_at"])}
+            "invited_by": inv["inviter"], "expires_at": _iso(inv["expires_at"]), "has_account": has_account}
+
+
+class InviteRegistration(BaseModel):
+    full_name: str = Field(..., min_length=1, max_length=80)
+    password: str = Field(..., min_length=8, max_length=200)
+
+
+@router.post("/invitations/{token}/register", tags=["Invitations"])
+async def register_with_invitation(token: str, body: InviteRegistration, request: Request, response: Response):
+    """
+    Create the invited person's account and join the workspace in one step.
+    The single-use link was emailed to this address, so it proves they own it:
+    no separate confirmation email is needed.
+    """
+    _register_limiter.check(f"register:{client_ip(request)}", "attempts")
+    async with db.system() as cur:
+        inv = await _open_invitation(cur, token)
+        if await _has_account(cur, inv["email"]):
+            raise HTTPException(409, "You already have a DocRhino account. Sign in to accept the invitation.")
+    email, name = inv["email"].lower(), body.full_name.strip()
+    try:
+        await gotrue.admin_create_user(email, body.password, name)
+        session = await gotrue.sign_in(email, body.password)
+    except AuthError as e:
+        if e.code in ("email_exists", "user_already_exists"):
+            raise HTTPException(409, "You already have a DocRhino account. Sign in to accept the invitation.")
+        raise HTTPException(e.status, e.message)
+    user = session.get("user") or {}
+    principal = Principal(kind="user", id=user["id"], label=email, email=email, full_name=name)
+    await _sync_user(SimpleNamespace(id=user["id"], email=email, full_name=name))
+    joined = await _join(token, principal, request)
+    _set_session(response, session)
+    return joined
 
 
 @router.post("/invitations/{token}/accept", tags=["Invitations"])
 async def accept_invitation(token: str, request: Request, user: Principal = Depends(current_user)):
+    return await _join(token, user, request)
+
+
+async def _join(token: str, user: Principal, request: Request) -> dict:
     async with db.system() as cur:
         inv = await _open_invitation(cur, token)
         if inv["email"].lower() != (user.email or "").lower():

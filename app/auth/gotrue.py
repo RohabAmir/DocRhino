@@ -90,9 +90,10 @@ class GoTrue:
         return await self._call("POST", "/token", params={"grant_type": "refresh_token"},
                                 json={"refresh_token": refresh_token})
 
-    async def sign_out(self, access_token: str) -> None:
+    async def sign_out(self, access_token: str, everywhere: bool = False) -> None:
         try:
-            await self._call("POST", "/logout", token=access_token)
+            await self._call("POST", "/logout", token=access_token,
+                             params={"scope": "global"} if everywhere else None)
         except AuthError:
             pass  # the session may already be gone; cookies are cleared either way
 
@@ -101,6 +102,62 @@ class GoTrue:
 
     async def update_password(self, access_token: str, password: str):
         return await self._call("PUT", "/user", token=access_token, json={"password": password})
+
+    async def verify(self, token_hash: str, type_: str):
+        """Exchange the hashed token from one of our email links for a session."""
+        return await self._call("POST", "/verify", json={"type": type_, "token_hash": token_hash})
+
+    # ---- Admin (service-role key; server side only)
+
+    async def _admin(self, path: str, json: dict) -> Dict[str, Any]:
+        key = settings.supabase_service_role_key
+        if not key:
+            raise AuthError("Server email links need SUPABASE_SERVICE_ROLE_KEY.", 503, "not_configured")
+        resp_headers = {"apikey": key}
+        try:
+            resp = await self.client.post(path, json=json,
+                                          headers={**resp_headers, "Authorization": f"Bearer {key}"})
+        except httpx.HTTPError as e:
+            logger.error("Auth service unreachable: %s", e)
+            raise AuthError("The sign-in service is unavailable. Please try again.", 503)
+        if resp.status_code >= 400:
+            try:
+                body = resp.json()
+            except ValueError:
+                body = {}
+            code = body.get("error_code") or body.get("code") or body.get("error")
+            if isinstance(code, int):
+                code = None
+            message = _FRIENDLY.get(code) or body.get("msg") or body.get("message") or "Authentication failed."
+            status = 429 if resp.status_code == 429 else (404 if resp.status_code == 404 else 400)
+            raise AuthError(message, status, code)
+        return resp.json() if resp.content else {}
+
+    async def admin_create_user(self, email: str, password: str, full_name: str) -> Dict[str, Any]:
+        """Create an already-confirmed user (the invite email proved the address)."""
+        return await self._admin("/admin/users", {"email": email, "password": password, "email_confirm": True,
+                                                  "user_metadata": {"full_name": full_name}})
+
+    async def generate_link(self, type_: str, email: str, *, password: Optional[str] = None,
+                            full_name: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Make a one-time email link without Supabase sending anything, so we can
+        send our own branded email. Returns hashed_token and verification_type.
+        For type "signup" this also creates the (unconfirmed) user.
+        """
+        body: Dict[str, Any] = {"type": type_, "email": email}
+        if password:
+            body["password"] = password
+        if full_name:
+            body["data"] = {"full_name": full_name}
+        result = await self._admin("/admin/generate_link", body)
+        props = result.get("properties") or result     # older GoTrue nests these
+        if not props.get("hashed_token"):
+            raise AuthError("Couldn't create the email link.", 502)
+        user = result.get("user") or result
+        return {"hashed_token": props["hashed_token"],
+                "verification_type": props.get("verification_type") or type_,
+                "full_name": ((user.get("user_metadata") or {}).get("full_name"))}
 
     async def settings(self) -> Dict[str, Any]:
         try:

@@ -40,7 +40,17 @@ services:
       - key: ANTHROPIC_API_KEY
         sync: false          # optional
       - key: RESEND_API_KEY
-        sync: false          # optional: email invitations
+        sync: false          # invitation, password-reset and confirmation emails (or use SMTP_* below)
+      - key: EMAIL_FROM
+        sync: false          # e.g. DocRhino <noreply@yourdomain.com>, on a domain verified in Resend
+      - key: SMTP_HOST
+        sync: false          # optional alternative to Resend, e.g. smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
       - key: AUTH_GOOGLE_ENABLED
         value: "false"
       - key: MAX_UPLOAD_MB

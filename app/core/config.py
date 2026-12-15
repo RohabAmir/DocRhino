@@ -69,8 +69,15 @@ class Settings(BaseSettings):
     rate_limit_ask_per_minute: int = Field(default=20)
     rate_limit_auth_per_minute: int = Field(default=10)
 
-    # ---- Optional transactional email for invitations (https://resend.com)
+    # ---- Transactional email: invitations, password resets, sign-up confirmations.
+    # Set RESEND_API_KEY (https://resend.com) or SMTP_*; with neither, invite links are
+    # shown in the app and Supabase Auth sends its own reset/confirmation emails.
     resend_api_key: str = Field(default="")
+    smtp_host: str = Field(default="")
+    smtp_port: int = Field(default=587)
+    smtp_user: str = Field(default="")
+    smtp_password: str = Field(default="")
+    # Must be an address on a domain verified with your provider
     email_from: str = Field(default="DocRhino <onboarding@resend.dev>")
 
     @property

@@ -56,6 +56,9 @@ os.environ.update({
     "RATE_LIMIT_ASK_PER_MINUTE": "1000",
     "RATE_LIMIT_AUTH_PER_MINUTE": "1000",
     "RESEND_API_KEY": "",
+    "SMTP_HOST": "",          # never send real email from tests, whatever .env says
+    "SMTP_USER": "",
+    "SMTP_PASSWORD": "",
 })
 
 from tests import mock_gotrue  # noqa: E402
@@ -204,8 +207,8 @@ def make_session(app_ready):
         email = email or f"user-{uuid.uuid4().hex[:8]}@example.com"
         client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app_ready), base_url="http://testserver")
         clients.append(client)
-        r = await client.post("/auth/signup", json={"email": email, "password": "correct-horse-1",
-                                                    "full_name": full_name})
+        mock_gotrue.create_user(email, "correct-horse-1", full_name)
+        r = await client.post("/auth/login", json={"email": email, "password": "correct-horse-1"})
         assert r.status_code == 200, r.text
         s = Session(client, email)
         me = (await s.get("/api/v1/me")).json()

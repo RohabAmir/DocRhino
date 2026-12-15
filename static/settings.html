@@ -307,7 +307,7 @@ th:last-child, td:last-child { padding-right: 22px; text-align: right; }
 
   $('inviteBtn')?.addEventListener('click', () => DR.modal({
     title: `Invite people to ${ws.name}`, icon: 'userplus',
-    text: 'They\'ll get a link that works once, for their address only.',
+    text: 'We\'ll email them a link to join. It works once, for their address only, and expires in 7 days.',
     body: `<div class="field"><label for="invEmail">Email address</label><input class="input" id="invEmail" type="email" placeholder="teammate@company.com"></div>
       <div class="field"><label for="invRole">Role</label><select class="input" id="invRole">
         <option value="member">Member: upload documents and ask questions</option>
@@ -327,8 +327,12 @@ th:last-child, td:last-child { padding-right: 22px; text-align: right; }
 
   function showInviteLink(inv) {
     DR.modal({
-      title: inv.emailed ? 'Invitation sent' : 'Share this invitation link', icon: 'link',
-      text: inv.emailed ? `We emailed ${esc(inv.email)}. You can also share the link directly:` : `Send this link to <b>${esc(inv.email)}</b>. It works once and expires in 7 days.`,
+      title: inv.emailed ? 'Invitation sent' : inv.email_enabled ? 'Email couldn\'t be sent' : 'Share this invitation link', icon: inv.emailed ? 'mail' : 'link',
+      text: inv.emailed
+        ? `We emailed an invitation to <b>${esc(inv.email)}</b>. They'll follow the link to create their password (or sign in) and join right away. If it doesn't arrive, ask them to check spam, or share the link below.`
+        : inv.email_enabled
+          ? `The invitation was created, but the email to <b>${esc(inv.email)}</b> failed. Share this link with them instead. It works once and expires in 7 days.`
+          : `Send this link to <b>${esc(inv.email)}</b>. It works once and expires in 7 days.`,
       body: `<div class="secret"><code>${esc(inv.link)}</code></div>`,
       actions: [{ label: 'Done' }, { label: 'Copy link', kind: 'primary', onClick: () => { DR.copy(inv.link, 'Invitation link copied'); return undefined; } }],
     });

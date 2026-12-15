@@ -20,6 +20,7 @@ from ..auth.gotrue import AuthError, gotrue
 from ..auth.tokens import InvalidToken, verifier
 from ..core.config import settings
 from ..core.ratelimit import RateLimiter
+from ..services import mailer
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -45,6 +46,14 @@ def _callback_url(next_path: Optional[str] = None) -> str:
     return url
 
 
+def _email_link(token: dict, next_path: Optional[str] = None) -> str:
+    """A link on our own domain; the page exchanges the token when it opens."""
+    q = {"token_hash": token["hashed_token"], "type": token["verification_type"]}
+    if next_path and next_path.startswith("/") and not next_path.startswith("//"):
+        q["next"] = next_path
+    return f"{settings.public_url.rstrip('/')}/auth/confirm?" + urlencode(q)
+
+
 class EmailOnly(BaseModel):
     email: EmailStr
 
@@ -52,6 +61,11 @@ class EmailOnly(BaseModel):
 class SessionTokens(BaseModel):
     access_token: str
     refresh_token: str = ""
+
+
+class VerifyLink(BaseModel):
+    token_hash: str = Field(..., min_length=10, max_length=200)
+    type: str = Field(..., pattern="^(signup|email|recovery|invite|magiclink)$")
 
 
 class NewPassword(BaseModel):
@@ -98,6 +112,16 @@ async def auth_config():
 @router.post("/signup")
 async def sign_up(body: SignUp, request: Request, response: Response):
     _limit(request, "signup")
+    if mailer.enabled():
+        # Our own branded confirmation email instead of Supabase's
+        email, name = body.email.lower(), body.full_name.strip()
+        try:
+            token = await gotrue.generate_link("signup", email, password=body.password, full_name=name)
+        except AuthError as e:
+            raise _fail(e)
+        if not await mailer.send(mailer.confirm_signup_email(email, _email_link(token, body.next), name)):
+            raise HTTPException(502, "We couldn't send the confirmation email. Please try again in a minute.")
+        return {"status": "confirm_email"}
     try:
         result = await gotrue.sign_up(body.email.lower(), body.password, body.full_name.strip(),
                                       _callback_url(body.next))
@@ -146,12 +170,18 @@ async def sign_out(request: Request, response: Response):
 @router.post("/forgot")
 async def forgot_password(body: EmailOnly, request: Request):
     _limit(request, "forgot")
+    email = body.email.lower()
     try:
-        await gotrue.recover(body.email.lower(), _callback_url())
+        if mailer.enabled():
+            token = await gotrue.generate_link("recovery", email)
+            await mailer.send(mailer.password_reset_email(email, _email_link(token), token.get("full_name")))
+        else:
+            await gotrue.recover(email, _callback_url())
     except AuthError as e:
         if e.status == 429:
             raise _fail(e)
-        logger.info("Password recovery request not sent: %s", e.message)
+        # Unknown address and similar: say nothing, so accounts can't be discovered
+        logger.info("Password recovery email not sent: %s", e.message)
     # Same answer whether or not the address has an account
     return {"status": "sent"}
 
@@ -169,13 +199,35 @@ async def adopt_session(body: SessionTokens, request: Request, response: Respons
     return {"status": "signed_in", "user": {"id": user.id, "email": user.email, "full_name": user.full_name}}
 
 
-@router.post("/password")
-async def set_password(body: NewPassword, request: Request, user: Principal = Depends(current_user)):
+@router.post("/verify")
+async def verify_link(body: VerifyLink, request: Request, response: Response):
+    """Open a sign-up confirmation or password-reset link from one of our emails."""
+    _limit(request, "verify")
     try:
-        await gotrue.update_password(request.cookies.get(ACCESS_COOKIE) or "", body.password)
+        session = await gotrue.verify(body.token_hash, body.type)
+    except AuthError as e:
+        if e.status == 429:
+            raise _fail(e)
+        raise HTTPException(400, "This link is invalid or has expired. Request a new one.")
+    _set_session(response, session)
+    return {"status": "signed_in", "type": body.type, "user": _user_json(session)}
+
+
+@router.post("/password")
+async def set_password(body: NewPassword, request: Request, response: Response,
+                       user: Principal = Depends(current_user)):
+    """
+    Set a new password (from a reset link), then end every session for the
+    account, on every device, so the person signs in again with the new password.
+    """
+    token = request.cookies.get(ACCESS_COOKIE) or ""
+    try:
+        await gotrue.update_password(token, body.password)
     except AuthError as e:
         raise _fail(e)
-    return {"status": "updated"}
+    await gotrue.sign_out(token, everywhere=True)
+    _clear_session(response)
+    return {"status": "updated", "email": user.email}
 
 
 @router.get("/google", include_in_schema=False)

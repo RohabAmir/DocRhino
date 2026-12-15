@@ -28,7 +28,7 @@ DocRhino is a **multi-tenant SaaS** built on retrieval-augmented generation (RAG
 |---|---|
 | 🧾 **Answers with receipts** | Every claim is cited to a passage and page; click a citation to read the source. If the answer isn't in the documents, DocRhino says so. |
 | 🏢 **Workspaces** | One per team, client or project. Documents, questions, keys and files never cross a workspace boundary. |
-| 👥 **Roles & invitations** | Owner, admin, member, viewer. Single-use, email-bound invite links that expire after 7 days. |
+| 👥 **Roles & invitations** | Owner, admin, member, viewer. Invitations are emailed; new people create their password from the link and land in the workspace. Single-use, email-bound, 7-day expiry. |
 | 📚 **Any format, any length** | PDF, Word, PowerPoint, Excel, Markdown, CSV, HTML, JSON and text. Hundreds of files at once, indexed by a background queue. |
 | 🎯 **Scoped questions** | Ask the whole library, or narrow a question to one or more documents. |
 | 🔑 **REST API & API keys** | A versioned `/api/v1` with OpenAPI docs. Workspace-scoped keys, stored only as hashes. |
@@ -140,7 +140,7 @@ A workspace can never lose its last owner (409).
 | LLMs | **Gemini** (default), OpenAI, Anthropic | Swappable per deployment with `AI_PROVIDER` / `EMBEDDING_PROVIDER`; automatic fallback model |
 | Frontend | Vanilla JS + CSS design tokens | No build step; fast first paint, light and dark themes, accessible charts |
 | Ops | Docker, **Render** Blueprint, GitHub Actions | Health and readiness probes, JSON logs with request IDs, security headers |
-| Email | Resend (optional) | Invitation emails; without it admins copy the invite link |
+| Email | Resend or any SMTP server | Branded invitation, password-reset and sign-up confirmation emails; without it admins copy invite links |
 
 ## Run it locally
 
@@ -165,7 +165,7 @@ Open http://localhost:8000 and create an account. On startup the app:
 `tests/mock_gotrue.py` is a small GoTrue-compatible server that issues ES256 JWTs and serves a JWKS. It's handy for UI work without touching your real auth users:
 
 ```bash
-python -m tests.mock_gotrue 9999          # seeds ava@acme.example, ben@acme.example, cara@globex.example
+python -m tests.mock_gotrue 9999          # starts empty: sign up through the app
 AUTH_URL=http://127.0.0.1:9999 uvicorn app.main:app --reload
 ```
 </details>
